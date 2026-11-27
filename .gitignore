@@ -1,0 +1,17 @@
+# Build output
+bin/
+obj/
+artifacts/
+publish/
+
+# Visual Studio / VS Code user files
+.vs/
+*.user
+*.suo
+
+# Test results
+TestResults/
+
+# OS files
+Thumbs.db
+desktop.ini
