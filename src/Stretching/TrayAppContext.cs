@@ -7,8 +7,9 @@ namespace Stretching;
 
 internal sealed class TrayAppContext : ApplicationContext
 {
-    private const int ReminderIntervalMilliseconds = 10_000;
-    private const int SnoozeIntervalMilliseconds = 5 * 60 * 1000;
+    private const int MillisecondsPerMinute = 60_000;
+    private const int SnoozeMinutes = 5;
+    private const int SnoozeIntervalMilliseconds = SnoozeMinutes * MillisecondsPerMinute;
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
@@ -17,14 +18,19 @@ internal sealed class TrayAppContext : ApplicationContext
     private readonly System.Windows.Forms.Timer _reminderTimer;
     private readonly ToolStripMenuItem _pauseItem;
 
+    private AppSettings _settings;
+    private SettingsForm? _settingsForm;
     private bool _isPaused;
     private volatile bool _isSuspended;
     private volatile bool _isLocked;
-    private int _nextReminderDelayMilliseconds = ReminderIntervalMilliseconds;
+    private int _nextReminderDelayMilliseconds;
+    private bool _isSnoozePending;
     private volatile bool _disposed;
 
     public TrayAppContext()
     {
+        _settings = AppSettings.Load();
+
         _icon = (Icon)SystemIcons.Application.Clone();
 
         _reminderForm = new ReminderForm();
@@ -38,10 +44,8 @@ internal sealed class TrayAppContext : ApplicationContext
         _pauseItem = new ToolStripMenuItem("Pause reminders");
         _pauseItem.Click += (_, _) => TogglePause();
 
-        var settingsItem = new ToolStripMenuItem("Settings...")
-        {
-            Enabled = false
-        };
+        var settingsItem = new ToolStripMenuItem("Settings...");
+        settingsItem.Click += (_, _) => ShowSettings();
 
         var exitItem = new ToolStripMenuItem("Exit");
         exitItem.Click += (_, _) => ExitApplication();
@@ -66,7 +70,70 @@ internal sealed class TrayAppContext : ApplicationContext
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionSwitch += OnSessionSwitch;
 
-        ScheduleReminder(ReminderIntervalMilliseconds);
+        ScheduleReminder(NormalReminderDelayMilliseconds, isSnooze: false);
+    }
+
+    private int NormalReminderDelayMilliseconds =>
+        _settings.ReminderIntervalMinutes * MillisecondsPerMinute;
+
+    private void ShowSettings()
+    {
+        if (_settingsForm is null)
+        {
+            _settingsForm = new SettingsForm();
+            _settingsForm.SaveRequested += OnSettingsSaveRequested;
+        }
+
+        if (!_settingsForm.Visible)
+        {
+            _settingsForm.LoadSettings(_settings);
+            _settingsForm.Show();
+        }
+
+        _settingsForm.Activate();
+    }
+
+    private void OnSettingsSaveRequested(object? sender, EventArgs e)
+    {
+        if (_settingsForm is null)
+        {
+            return;
+        }
+
+        AppSettings candidate = _settingsForm.BuildSettings();
+
+        if (!candidate.HasAtLeastOneCategoryEnabled())
+        {
+            MessageBox.Show(
+                _settingsForm,
+                "Enable at least one reminder category.",
+                "Stretching",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+            return;
+        }
+
+        if (!candidate.TrySave())
+        {
+            MessageBox.Show(
+                _settingsForm,
+                "Settings could not be saved. Check that the folder is writable and try again.",
+                "Stretching",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
+
+        bool intervalChanged =
+            candidate.ReminderIntervalMinutes != _settings.ReminderIntervalMinutes;
+
+        _settings = candidate;
+        _settingsForm.Hide();
+
+        if (intervalChanged && !_isSnoozePending)
+        {
+            ScheduleReminder(NormalReminderDelayMilliseconds, isSnooze: false);
+        }
     }
 
     private void TogglePause()
@@ -85,9 +152,10 @@ internal sealed class TrayAppContext : ApplicationContext
         }
     }
 
-    private void ScheduleReminder(int delayMilliseconds)
+    private void ScheduleReminder(int delayMilliseconds, bool isSnooze)
     {
         _nextReminderDelayMilliseconds = delayMilliseconds;
+        _isSnoozePending = isSnooze;
         StartTimerIfAllowed();
     }
 
@@ -112,18 +180,19 @@ internal sealed class TrayAppContext : ApplicationContext
             return;
         }
 
-        _nextReminderDelayMilliseconds = ReminderIntervalMilliseconds;
-        _reminderForm.ShowReminder();
+        _nextReminderDelayMilliseconds = NormalReminderDelayMilliseconds;
+        _isSnoozePending = false;
+        _reminderForm.ShowReminder(_settings);
     }
 
     private void OnReminderDismissed(object? sender, EventArgs e)
     {
-        ScheduleReminder(ReminderIntervalMilliseconds);
+        ScheduleReminder(NormalReminderDelayMilliseconds, isSnooze: false);
     }
 
     private void OnReminderSnoozeRequested(object? sender, EventArgs e)
     {
-        ScheduleReminder(SnoozeIntervalMilliseconds);
+        ScheduleReminder(SnoozeIntervalMilliseconds, isSnooze: true);
     }
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
@@ -215,6 +284,7 @@ internal sealed class TrayAppContext : ApplicationContext
         UnsubscribeFromSystemEvents();
         _reminderTimer.Stop();
         _reminderForm.Hide();
+        _settingsForm?.Hide();
         _notifyIcon.Visible = false;
         ExitThread();
     }
@@ -240,6 +310,12 @@ internal sealed class TrayAppContext : ApplicationContext
             _reminderForm.Dismissed -= OnReminderDismissed;
             _reminderForm.SnoozeRequested -= OnReminderSnoozeRequested;
             _reminderForm.Dispose();
+
+            if (_settingsForm is not null)
+            {
+                _settingsForm.SaveRequested -= OnSettingsSaveRequested;
+                _settingsForm.Dispose();
+            }
 
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();

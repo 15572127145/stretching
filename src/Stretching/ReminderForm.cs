@@ -5,6 +5,11 @@ namespace Stretching;
 
 internal sealed class ReminderForm : Form
 {
+    private readonly CheckBox _postureCheckBox;
+    private readonly CheckBox _stretchCheckBox;
+    private readonly CheckBox _movementCheckBox;
+    private readonly CheckBox _waterCheckBox;
+
     public ReminderForm()
     {
         Text = "Stretching";
@@ -16,15 +21,35 @@ internal sealed class ReminderForm : Form
         MinimizeBox = false;
         MaximizeBox = false;
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(360, 150);
+        ClientSize = new Size(360, 260);
 
         var messageLabel = new Label
         {
-            Text = "Time for a quick break.\r\n\r\nCheck your posture, stretch, or stand up for a moment.",
+            Text = "Time for a quick break.\r\n\r\nTick off what you did.",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 12, 16, 0)
+            Padding = new Padding(16, 12, 16, 4)
         };
+
+        _postureCheckBox = CreateCategoryCheckBox("Posture");
+        _stretchCheckBox = CreateCategoryCheckBox("Stretch");
+        _movementCheckBox = CreateCategoryCheckBox("Movement");
+        _waterCheckBox = CreateCategoryCheckBox("Water");
+
+        var categoryPanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.TopDown,
+            WrapContents = false,
+            Padding = new Padding(16, 0, 16, 0),
+            Margin = new Padding(0)
+        };
+        categoryPanel.Controls.Add(_postureCheckBox);
+        categoryPanel.Controls.Add(_stretchCheckBox);
+        categoryPanel.Controls.Add(_movementCheckBox);
+        categoryPanel.Controls.Add(_waterCheckBox);
 
         var doneButton = new Button
         {
@@ -42,16 +67,31 @@ internal sealed class ReminderForm : Form
 
         var buttonPanel = new FlowLayoutPanel
         {
-            FlowDirection = FlowDirection.RightToLeft,
-            Dock = DockStyle.Bottom,
             AutoSize = true,
-            Padding = new Padding(16, 8, 16, 16)
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Dock = DockStyle.Fill,
+            FlowDirection = FlowDirection.RightToLeft,
+            Padding = new Padding(16, 8, 16, 16),
+            Margin = new Padding(0)
         };
         buttonPanel.Controls.Add(doneButton);
         buttonPanel.Controls.Add(snoozeButton);
 
-        Controls.Add(messageLabel);
-        Controls.Add(buttonPanel);
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.Controls.Add(messageLabel, 0, 0);
+        layout.Controls.Add(categoryPanel, 0, 1);
+        layout.Controls.Add(buttonPanel, 0, 2);
+
+        Controls.Add(layout);
 
         AcceptButton = doneButton;
         KeyPreview = true;
@@ -68,11 +108,31 @@ internal sealed class ReminderForm : Form
     public event EventHandler? Dismissed;
     public event EventHandler? SnoozeRequested;
 
-    public void ShowReminder()
+    public void ShowReminder(AppSettings settings)
     {
+        _postureCheckBox.Visible = settings.PostureEnabled;
+        _stretchCheckBox.Visible = settings.StretchEnabled;
+        _movementCheckBox.Visible = settings.MovementEnabled;
+        _waterCheckBox.Visible = settings.WaterEnabled;
+
+        _postureCheckBox.Checked = false;
+        _stretchCheckBox.Checked = false;
+        _movementCheckBox.Checked = false;
+        _waterCheckBox.Checked = false;
+
         PositionBottomRight();
         Show();
         Activate();
+    }
+
+    private static CheckBox CreateCategoryCheckBox(string text)
+    {
+        return new CheckBox
+        {
+            Text = text,
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 2)
+        };
     }
 
     private void PositionBottomRight()
