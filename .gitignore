@@ -15,3 +15,6 @@ TestResults/
 # OS files
 Thumbs.db
 desktop.ini
+
+# Local AI/handover notes (private, not for GitHub)
+PROJECT_NOTES.md
