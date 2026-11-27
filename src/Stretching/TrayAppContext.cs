@@ -5,14 +5,21 @@ namespace Stretching;
 
 internal sealed class TrayAppContext : ApplicationContext
 {
+    private const int ReminderIntervalMilliseconds = 10_000;
+
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
     private readonly Icon _icon;
+    private readonly ReminderForm _reminderForm;
+    private readonly System.Windows.Forms.Timer _reminderTimer;
     private bool _disposed;
 
     public TrayAppContext()
     {
         _icon = (Icon)SystemIcons.Application.Clone();
+
+        _reminderForm = new ReminderForm();
+        _reminderForm.Dismissed += OnReminderDismissed;
 
         var pauseItem = new ToolStripMenuItem("Pause reminders")
         {
@@ -40,6 +47,30 @@ internal sealed class TrayAppContext : ApplicationContext
             Visible = true,
             ContextMenuStrip = _menu
         };
+
+        _reminderTimer = new System.Windows.Forms.Timer
+        {
+            Interval = ReminderIntervalMilliseconds
+        };
+        _reminderTimer.Tick += OnReminderTimerTick;
+        _reminderTimer.Start();
+    }
+
+    private void OnReminderTimerTick(object? sender, EventArgs e)
+    {
+        _reminderTimer.Stop();
+
+        if (_reminderForm.Visible)
+        {
+            return;
+        }
+
+        _reminderForm.ShowReminder();
+    }
+
+    private void OnReminderDismissed(object? sender, EventArgs e)
+    {
+        _reminderTimer.Start();
     }
 
     private void ExitApplication()
@@ -53,6 +84,14 @@ internal sealed class TrayAppContext : ApplicationContext
         if (disposing && !_disposed)
         {
             _disposed = true;
+
+            _reminderTimer.Stop();
+            _reminderTimer.Tick -= OnReminderTimerTick;
+            _reminderTimer.Dispose();
+
+            _reminderForm.Dismissed -= OnReminderDismissed;
+            _reminderForm.Dispose();
+
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _menu.Dispose();
