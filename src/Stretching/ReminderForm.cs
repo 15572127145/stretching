@@ -33,6 +33,13 @@ internal sealed class ReminderForm : Form
         };
         doneButton.Click += (_, _) => Dismiss();
 
+        var snoozeButton = new Button
+        {
+            Text = "Snooze 5 min",
+            AutoSize = true
+        };
+        snoozeButton.Click += (_, _) => Snooze();
+
         var buttonPanel = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.RightToLeft,
@@ -41,6 +48,7 @@ internal sealed class ReminderForm : Form
             Padding = new Padding(16, 8, 16, 16)
         };
         buttonPanel.Controls.Add(doneButton);
+        buttonPanel.Controls.Add(snoozeButton);
 
         Controls.Add(messageLabel);
         Controls.Add(buttonPanel);
@@ -58,6 +66,7 @@ internal sealed class ReminderForm : Form
     }
 
     public event EventHandler? Dismissed;
+    public event EventHandler? SnoozeRequested;
 
     public void ShowReminder()
     {
@@ -83,6 +92,17 @@ internal sealed class ReminderForm : Form
 
         Hide();
         Dismissed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Snooze()
+    {
+        if (!Visible)
+        {
+            return;
+        }
+
+        Hide();
+        SnoozeRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void OnFormClosing(object? sender, FormClosingEventArgs e)
