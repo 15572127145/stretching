@@ -9,6 +9,7 @@ internal sealed class ReminderForm : Form
     private readonly Label _categoryLabel;
     private readonly Label _messageLabel;
     private readonly TableLayoutPanel _layout;
+    private readonly Button _snoozeButton;
 
     public ReminderForm()
     {
@@ -51,13 +52,13 @@ internal sealed class ReminderForm : Form
         };
         doneButton.Click += (_, _) => Dismiss();
 
-        var snoozeButton = new Button
+        _snoozeButton = new Button
         {
             Text = "&Snooze 5 min",
             AutoSize = true,
             TabIndex = 1
         };
-        snoozeButton.Click += (_, _) => Snooze();
+        _snoozeButton.Click += (_, _) => Snooze();
 
         var buttonPanel = new FlowLayoutPanel
         {
@@ -68,7 +69,7 @@ internal sealed class ReminderForm : Form
             Margin = new Padding(0, 12, 0, 0)
         };
         buttonPanel.Controls.Add(doneButton);
-        buttonPanel.Controls.Add(snoozeButton);
+        buttonPanel.Controls.Add(_snoozeButton);
 
         _layout = new TableLayoutPanel
         {
@@ -102,9 +103,10 @@ internal sealed class ReminderForm : Form
     public event EventHandler? Dismissed;
     public event EventHandler? SnoozeRequested;
 
-    public void ShowReminder(string categoryName, string message)
+    public void ShowReminder(string categoryName, string message, int snoozeMinutes)
     {
         _categoryLabel.Text = categoryName;
+        _snoozeButton.Text = $"&Snooze {snoozeMinutes} min";
         _messageLabel.MaximumSize = new Size(GetContentWidth(), 0);
         _messageLabel.Text = message;
 

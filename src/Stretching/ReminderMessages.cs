@@ -11,7 +11,7 @@ internal enum ReminderCategory
 internal static class ReminderMessages
 {
     public const string FallbackCategoryName = "Reminder";
-    public const string FallbackMessage = "No reminder categories are enabled.";
+    public const string FallbackMessage = "No reminder messages are available.";
 
     private static readonly string[] PostureMessages =
     {
@@ -129,7 +129,7 @@ internal static class ReminderMessages
         "Quick pit stop for some water."
     };
 
-    public static string[] GetMessages(ReminderCategory category)
+    public static string[] GetDefaultMessages(ReminderCategory category)
     {
         return category switch
         {

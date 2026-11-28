@@ -10,9 +10,10 @@ Run these checks before a release. There is no automated test project; this app'
 
 ## First run and settings file
 
-- [ ] With no `%LOCALAPPDATA%\Stretching\settings.json`, the app starts with a 30-minute interval and all four categories enabled.
+- [ ] With no `%LOCALAPPDATA%\Stretching\settings.json`, the app starts with a 30-minute interval, a 5-minute Snooze, and all four categories enabled.
 - [ ] No settings file is created until **Save** is clicked.
-- [ ] After saving, the JSON file exists and contains the expected interval and category values.
+- [ ] On first launch, `%LOCALAPPDATA%\Stretching\messages.json` is created with 25 messages per category.
+- [ ] After saving, the JSON file exists and contains the expected interval, Snooze, and category values.
 - [ ] Restarting the app reloads the saved values.
 
 ## Settings window
@@ -24,6 +25,8 @@ Run these checks before a release. There is no automated test project; this app'
 - [ ] Reopening after Cancel or X shows the last saved values.
 - [ ] Unchecking all categories blocks Save with a message; the window stays open.
 - [ ] Interval can be set to 1 and 240; values outside that range cannot be entered.
+- [ ] Snooze duration offers 5, 10, 15, and 20 minutes; the default is 5.
+- [ ] Changing the Snooze duration does not restart the current normal timer.
 - [ ] Changing only categories does not restart the current normal timer.
 - [ ] Changing the interval restarts a pending normal wait.
 - [ ] Changing the interval during a snooze preserves the snooze; the new interval applies afterward.
@@ -34,6 +37,7 @@ Run these checks before a release. There is no automated test project; this app'
 - [ ] Missing settings file: defaults are used and the app starts normally.
 - [ ] Corrupt JSON: defaults are used and the app starts normally.
 - [ ] Interval `0` or an out-of-range value: falls back to 30 minutes.
+- [ ] Snooze value not in 5/10/15/20: falls back to 5 minutes.
 - [ ] All categories `false`: all categories are enabled.
 - [ ] Valid values with one unknown property: the app loads the known values and ignores the rest.
 - [ ] Saving after a corrupt file replaces it with valid JSON.
@@ -48,8 +52,19 @@ Run these checks before a release. There is no automated test project; this app'
 - [ ] The same message is not shown twice in a row when its category has more than one message.
 - [ ] Long messages wrap and the popup height adjusts without clipping.
 - [ ] **Done**, **Escape**, **Enter**, and **X** dismiss the popup and schedule the next normal reminder.
-- [ ] **Snooze 5 min** dismisses the popup and schedules a five-minute delay.
+- [ ] The **Snooze** button shows the configured duration and schedules that delay.
 - [ ] The popup remains topmost, bottom-right, and out of the taskbar.
+
+## Custom messages
+
+- [ ] `%LOCALAPPDATA%\Stretching\messages.json` is created on first launch with 25 messages per category.
+- [ ] Restarting the app does not overwrite an existing `messages.json`.
+- [ ] Editing one category and restarting uses the edited messages for that category.
+- [ ] A missing category key uses the built-in defaults for that category.
+- [ ] An empty array disables that category for reminders; if it is the only enabled category, the fallback message appears.
+- [ ] Invalid entries are skipped.
+- [ ] Malformed JSON falls back to built-in defaults and does not overwrite the file.
+- [ ] A long custom message wraps and grows the popup without clipping.
 
 ## Pause and system events
 
@@ -61,7 +76,7 @@ Run these checks before a release. There is no automated test project; this app'
 - [ ] Locking while waiting starts a fresh delay after unlock.
 - [ ] Sleeping while the popup is open hides it; waking does not show a stale popup.
 - [ ] Sleeping while waiting starts a fresh delay after resume.
-- [ ] A pending snooze restarts as a full five minutes after unlock/resume.
+- [ ] A pending snooze restarts as a full configured duration after unlock/resume.
 
 ## Tray icon and tooltip
 
@@ -137,11 +152,11 @@ A small one-time increase after the first Settings open is expected; repeated op
   - [ ] Pause/Resume works and the tray tooltip updates.
   - [ ] Launching a second copy shows the already-running message.
   - [ ] Exit leaves no `Stretching` process running.
-  - [ ] Only expected files are created: `%LOCALAPPDATA%\Stretching\settings.json` after Save, and the `%TEMP%\.net\Stretching` single-file extraction folder.
+  - [ ] Only expected files are created: `%LOCALAPPDATA%\Stretching\messages.json` on first launch, `settings.json` after Save, and the `%TEMP%\.net\Stretching` single-file extraction folder.
 - [ ] SmartScreen behavior is noted and explained in the README/release notes.
 
 ## Documentation
 
 - [ ] README instructions match the current behavior.
-- [ ] Settings path, privacy statement, and limitations are accurate.
+- [ ] Settings path, custom message path/behavior, Snooze options, privacy statement, and limitations are accurate.
 - [ ] No private notes or local-only files are committed.

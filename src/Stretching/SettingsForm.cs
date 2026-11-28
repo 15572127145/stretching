@@ -6,6 +6,7 @@ namespace Stretching;
 internal sealed class SettingsForm : Form
 {
     private readonly NumericUpDown _intervalInput;
+    private readonly ComboBox _snoozeInput;
     private readonly CheckBox _postureCheckBox;
     private readonly CheckBox _stretchCheckBox;
     private readonly CheckBox _movementCheckBox;
@@ -22,7 +23,7 @@ internal sealed class SettingsForm : Form
         MaximizeBox = false;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(340, 260);
+        ClientSize = new Size(340, 300);
 
         _intervalInput = new NumericUpDown
         {
@@ -35,6 +36,21 @@ internal sealed class SettingsForm : Form
             AccessibleName = "Reminder interval in minutes",
             AccessibleDescription = "How often the reminder popup appears."
         };
+
+        _snoozeInput = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Width = 60,
+            Margin = new Padding(6, 0, 6, 0),
+            TabIndex = 0,
+            AccessibleName = "Snooze duration in minutes",
+            AccessibleDescription = "How long Snooze postpones the next reminder."
+        };
+        foreach (int minutes in AppSettings.AllowedSnoozeMinutes)
+        {
+            _snoozeInput.Items.Add(minutes);
+        }
+        _snoozeInput.SelectedIndex = Array.IndexOf(AppSettings.AllowedSnoozeMinutes, AppSettings.DefaultSnoozeMinutes);
 
         var intervalPanel = new FlowLayoutPanel
         {
@@ -59,6 +75,29 @@ internal sealed class SettingsForm : Form
             Margin = new Padding(6, 6, 0, 0)
         });
 
+        var snoozePanel = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Margin = new Padding(0, 0, 0, 12),
+            TabIndex = 1
+        };
+        snoozePanel.Controls.Add(new Label
+        {
+            Text = "Snooze for",
+            AutoSize = true,
+            Margin = new Padding(0, 6, 6, 0)
+        });
+        snoozePanel.Controls.Add(_snoozeInput);
+        snoozePanel.Controls.Add(new Label
+        {
+            Text = "minutes",
+            AutoSize = true,
+            Margin = new Padding(6, 6, 0, 0)
+        });
+
         _postureCheckBox = CreateCategoryCheckBox("&Posture", 0);
         _stretchCheckBox = CreateCategoryCheckBox("S&tretch", 1);
         _movementCheckBox = CreateCategoryCheckBox("&Movement", 2);
@@ -71,7 +110,7 @@ internal sealed class SettingsForm : Form
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             Margin = new Padding(0),
-            TabIndex = 1
+            TabIndex = 2
         };
         categoryPanel.Controls.Add(new Label
         {
@@ -107,7 +146,7 @@ internal sealed class SettingsForm : Form
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
             Margin = new Padding(0),
-            TabIndex = 2
+            TabIndex = 3
         };
         buttonPanel.Controls.Add(saveButton);
         buttonPanel.Controls.Add(cancelButton);
@@ -116,17 +155,19 @@ internal sealed class SettingsForm : Form
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 4,
+            RowCount = 5,
             Padding = new Padding(16)
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.Controls.Add(intervalPanel, 0, 0);
-        layout.Controls.Add(categoryPanel, 0, 1);
-        layout.Controls.Add(buttonPanel, 0, 3);
+        layout.Controls.Add(snoozePanel, 0, 1);
+        layout.Controls.Add(categoryPanel, 0, 2);
+        layout.Controls.Add(buttonPanel, 0, 4);
 
         Controls.Add(layout);
 
@@ -140,6 +181,10 @@ internal sealed class SettingsForm : Form
     public void LoadSettings(AppSettings settings)
     {
         _intervalInput.Value = settings.ReminderIntervalMinutes;
+
+        int snoozeIndex = Array.IndexOf(AppSettings.AllowedSnoozeMinutes, settings.SnoozeMinutes);
+        _snoozeInput.SelectedIndex = snoozeIndex >= 0 ? snoozeIndex : 0;
+
         _postureCheckBox.Checked = settings.PostureEnabled;
         _stretchCheckBox.Checked = settings.StretchEnabled;
         _movementCheckBox.Checked = settings.MovementEnabled;
@@ -148,9 +193,15 @@ internal sealed class SettingsForm : Form
 
     public AppSettings BuildSettings()
     {
+        int snoozeIndex = _snoozeInput.SelectedIndex;
+        int snoozeMinutes = snoozeIndex >= 0
+            ? AppSettings.AllowedSnoozeMinutes[snoozeIndex]
+            : AppSettings.DefaultSnoozeMinutes;
+
         return new AppSettings
         {
             ReminderIntervalMinutes = (int)_intervalInput.Value,
+            SnoozeMinutes = snoozeMinutes,
             PostureEnabled = _postureCheckBox.Checked,
             StretchEnabled = _stretchCheckBox.Checked,
             MovementEnabled = _movementCheckBox.Checked,

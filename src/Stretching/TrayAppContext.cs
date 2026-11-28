@@ -8,8 +8,6 @@ namespace Stretching;
 internal sealed class TrayAppContext : ApplicationContext
 {
     private const int MillisecondsPerMinute = 60_000;
-    private const int SnoozeMinutes = 5;
-    private const int SnoozeIntervalMilliseconds = SnoozeMinutes * MillisecondsPerMinute;
 
     private readonly NotifyIcon _notifyIcon;
     private readonly ContextMenuStrip _menu;
@@ -32,6 +30,7 @@ internal sealed class TrayAppContext : ApplicationContext
     public TrayAppContext()
     {
         _settings = AppSettings.Load();
+        MessageLibrary.Load();
 
         _icon = LoadAppIcon();
 
@@ -77,6 +76,9 @@ internal sealed class TrayAppContext : ApplicationContext
 
     private int NormalReminderDelayMilliseconds =>
         _settings.ReminderIntervalMinutes * MillisecondsPerMinute;
+
+    private int SnoozeIntervalMilliseconds =>
+        _settings.SnoozeMinutes * MillisecondsPerMinute;
 
     private static Icon LoadAppIcon()
     {
@@ -213,7 +215,10 @@ internal sealed class TrayAppContext : ApplicationContext
         {
             _previousCategory = null;
             _previousMessage = null;
-            _reminderForm.ShowReminder(ReminderMessages.FallbackCategoryName, ReminderMessages.FallbackMessage);
+            _reminderForm.ShowReminder(
+                ReminderMessages.FallbackCategoryName,
+                ReminderMessages.FallbackMessage,
+                _settings.SnoozeMinutes);
             return;
         }
 
@@ -234,7 +239,7 @@ internal sealed class TrayAppContext : ApplicationContext
             category = categoryCandidates[Random.Shared.Next(categoryCandidates.Count)];
         }
 
-        string[] messages = ReminderMessages.GetMessages(category);
+        string[] messages = MessageLibrary.GetMessages(category);
         string message;
 
         if (messages.Length == 0)
@@ -259,29 +264,32 @@ internal sealed class TrayAppContext : ApplicationContext
 
         _previousCategory = category;
         _previousMessage = message;
-        _reminderForm.ShowReminder(ReminderMessages.GetCategoryName(category), message);
+        _reminderForm.ShowReminder(
+            ReminderMessages.GetCategoryName(category),
+            message,
+            _settings.SnoozeMinutes);
     }
 
     private List<ReminderCategory> GetEnabledCategories()
     {
         var categories = new List<ReminderCategory>(4);
 
-        if (_settings.PostureEnabled)
+        if (_settings.PostureEnabled && MessageLibrary.GetMessages(ReminderCategory.Posture).Length > 0)
         {
             categories.Add(ReminderCategory.Posture);
         }
 
-        if (_settings.StretchEnabled)
+        if (_settings.StretchEnabled && MessageLibrary.GetMessages(ReminderCategory.Stretch).Length > 0)
         {
             categories.Add(ReminderCategory.Stretch);
         }
 
-        if (_settings.MovementEnabled)
+        if (_settings.MovementEnabled && MessageLibrary.GetMessages(ReminderCategory.Movement).Length > 0)
         {
             categories.Add(ReminderCategory.Movement);
         }
 
-        if (_settings.WaterEnabled)
+        if (_settings.WaterEnabled && MessageLibrary.GetMessages(ReminderCategory.Water).Length > 0)
         {
             categories.Add(ReminderCategory.Water);
         }
