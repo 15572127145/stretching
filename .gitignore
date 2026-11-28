@@ -1,20 +1,3 @@
-# Build output
-bin/
-obj/
-artifacts/
-publish/
-
-# Visual Studio / VS Code user files
-.vs/
-*.user
-*.suo
-
-# Test results
-TestResults/
-
-# OS files
-Thumbs.db
-desktop.ini
-
-# Local AI/handover notes (private, not for GitHub)
-PROJECT_NOTES.md
+target/
+*.log
+.DS_Store

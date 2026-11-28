@@ -1,34 +1,86 @@
-Stretching is a lightweight, non-obtrusive Windows tray app that reminds you to check your posture, stretch, move, and drink water. It runs quietly in the notification area, has no main window, and makes no network requests.
+# stretching
 
-<img width="655" height="31" alt="image" src="https://github.com/user-attachments/assets/07ebe54a-229f-4815-91b9-1747129ca35a" />
+A Rust rewrite of the original Windows tray reminder, with two desktop
+frontends. The shared idea is simple: a quiet countdown, four kinds of gentle
+nudges, and no network, telemetry or account.
 
-## Highlights
-- Four reminder categories: Posture, Stretch, Movement, Water
-- Reminder interval from 1 to 240 minutes (default 30)
-- Snooze for 5, 10, 15, or 20 minutes (default 5)
-- Pause and resume from the tray menu
-- Custom messages via `%LOCALAPPDATA%\Stretching\messages.json`
-- Sleep and lock aware
-- Self-contained win-x64 build: no installer, .NET install, or admin rights
-- Local-only: no accounts, telemetry, ads, or internet
+This fork keeps the original's reminder categories, message library, settings
+schema and snooze rules, but replaces WinForms with Rust.
 
-<img width="342" height="332" alt="image" src="https://github.com/user-attachments/assets/db7ce617-345b-4b42-b129-74ba723042e4" />
+| GPUI frontend | egui frontend |
+| --- | --- |
+| <img src="gpui/docs/dashboard.png" width="420" alt="GPUI dashboard"> | <img src="egui/docs/dashboard.png" width="420" alt="egui dashboard"> |
+| [`gpui/`](gpui) | [`egui/`](egui) |
 
-## Download
-- `Stretching-v1.0.0-win-x64.zip`
-- `Stretching-v1.0.0-win-x64.zip.sha256`
+| GPUI reminder | egui reminder |
+| --- | --- |
+| <img src="gpui/docs/reminder.png" width="420" alt="GPUI reminder"> | <img src="egui/docs/reminder.png" width="420" alt="egui reminder"> |
+| [`gpui/`](gpui) | [`egui/`](egui) |
 
-Extract the ZIP and run `Stretching.exe`.
+## the two frontends
 
-## Requirements
-- 64-bit Windows. Windows 11 is tested; Windows 10 22H2 is best-effort.
+- **`gpui/`** uses [GPUI](https://gpui.rs), Zed's GPU-accelerated UI framework.
+  It is the closest visual match to a native desktop widget, with the original
+  gpui port's layout and typography.
+- **`egui/`** uses [egui](https://github.com/emilk/egui) on wgpu. The UI is drawn
+  from scratch with egui primitives, hand-drawn icons, and the same Inter and
+  Instrument Serif fonts. There are no image assets to load.
 
-## First launch
-The app is unsigned, so Windows SmartScreen may warn about an unknown publisher. Choose **More info**, then **Run anyway**, if you downloaded it from this release.
+Both versions have:
 
-## SHA256
-`55E9ABABB1921B57DD1526D608506880FAC6E7CDB2116D0B59C7EFB20917BB14`
+- Posture, Stretch, Movement and Water reminders
+- a live countdown, pause/resume, and "remind now"
+- interval and snooze controls, category toggles, and category-colored cards
+- custom messages in `messages.json`, reloadable without a restart
+- a small always-on-top reminder window, created on demand
+- single-instance startup through an advisory file lock
+- wall-clock scheduling, so a reminder missed during sleep fires on wake
+- no idle animations, no polling thread, and no repaint requests while paused
+  or while a reminder is open
 
-See the README in the ZIP or the repository for full usage and custom-message details.
+The two frontends read and write the **same** `settings.json` and
+`messages.json`, so you can switch between them without losing your setup.
 
-**License:** MIT
+## run
+
+Each frontend is a standalone Cargo project:
+
+```sh
+cd gpui
+cargo run --release
+```
+
+```sh
+cd egui
+cargo run --release
+```
+
+On Linux, GPUI needs the usual xkbcommon, Wayland, X11 and Vulkan development
+packages. The egui frontend needs xkbcommon, Wayland/X11 and a working Vulkan
+driver for wgpu. See each frontend's README for the exact package list.
+
+On Windows, the egui frontend uses wgpu's DX12 backend and the GPUI frontend uses
+GPUI's MSVC backend. Both are standard `cargo build --release` targets in their
+directories.
+
+## data files
+
+- **Linux:** `$XDG_DATA_HOME/stretching` or `~/.local/share/stretching`
+- **macOS:** `~/Library/Application Support/Stretching`
+- **Windows:** `%LOCALAPPDATA%\Stretching`
+
+Set `STRETCHING_DATA_DIR` to override the location. The JSON formats are
+documented in each frontend's README and match the original application.
+
+## what changed from the original
+
+- No tray icon. The dashboard is a normal window; closing it quits.
+- Settings save immediately, with no separate Save/Cancel dialog.
+- Reminders are separate small windows instead of a WinForms tool window.
+- Lock-screen awareness is not implemented cross-platform. Sleep is handled by
+  the wall-clock deadline.
+- Single-instance startup exits quietly.
+
+The original Windows application and its message library are by
+[loving5](https://github.com/loving5/stretching), MIT licensed. See
+[LICENSE](LICENSE).
