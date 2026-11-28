@@ -2,38 +2,36 @@
 
 A small, lightweight Windows tray app that reminds you to correct your posture, stretch, move, and drink water.
 
-## Features
+## Download and run
 
-- Lives in the Windows notification area; there is no main window.
-- Shows a reminder popup at your chosen interval.
-- Each reminder shows one short message from a randomly selected enabled category, with the category name as a heading.
-- **Done**, **Escape**, **Enter**, and the window **X** dismiss the popup.
-- **Snooze 5 min** postpones the next reminder for five minutes.
-- **Pause reminders** stops reminders until you resume.
-- Settings are saved locally as JSON.
-- Only one instance runs at a time.
+1. Download `Stretching-v1.0.0-win-x64.zip` from the GitHub **Releases** page.
+2. Extract the ZIP anywhere you like.
+3. Run `Stretching.exe`.
+
+No installer is required. No .NET installation is required. No administrator rights are required. The app is portable: stop it, then delete the extracted folder to remove the program.
 
 ## Requirements
 
-- Windows 11 (developed and tested there).
+- Windows 11 (recommended; developed and tested there).
 - Windows 10 22H2 is best-effort and has not been formally tested.
-- Building from source requires the .NET 10 SDK.
-
-A packaged release is not available yet. Build from source using the instructions below.
+- 64-bit Windows (x64).
 
 ## Usage
 
-1. Start the app. It appears in the notification area; Windows may place it in the overflow flyout, where you can pin it.
-2. Right-click the tray icon to:
+1. Start `Stretching.exe`. The app appears in the notification area; it has no main window.
+2. If you do not see the icon, click the `^` chevron in the taskbar to open the overflow flyout, then drag the icon onto the taskbar to pin it.
+3. Right-click the tray icon to use:
    - **Pause reminders** / **Resume reminders**
    - **Settings...**
    - **Exit**
-3. When a reminder appears:
+4. When a reminder appears:
    - Read the message.
    - Click **Done** to dismiss it.
    - Click **Snooze 5 min** to postpone it.
    - Press **Escape** or the window **X** to dismiss it.
-4. Choose **Exit** from the tray menu to quit the app completely.
+5. Choose **Exit** from the tray menu to quit the app completely.
+
+Only one copy can run at a time. Launching a second copy shows a message and exits.
 
 ## Settings
 
@@ -41,10 +39,9 @@ Open **Settings...** from the tray menu.
 
 - **Reminder interval:** 1–240 minutes. The default is 30 minutes.
 - **Categories:** Posture, Stretch, Movement, and Water. At least one must remain enabled.
-- Each reminder randomly picks one enabled category and shows a message from it.
+- Each reminder randomly picks one enabled category and shows one message from it.
 - **Save** applies the settings and closes the window.
 - **Cancel**, **Escape**, or the window **X** closes the window without saving.
-- A pending normal wait restarts with the new interval. A pending Snooze keeps its five-minute delay, and a popup that is already open is not rebuilt.
 
 Settings are stored at:
 
@@ -52,7 +49,7 @@ Settings are stored at:
 %LOCALAPPDATA%\Stretching\settings.json
 ```
 
-If the file is missing, corrupt, or contains invalid values, the app falls back to safe defaults instead of failing to start. Save settings again to overwrite a bad file. To reset to defaults, exit the app, delete the file, and start it again.
+If the file is missing, corrupt, or contains invalid values, the app falls back to safe defaults instead of failing to start. To reset to defaults, exit the app, delete the file, and start it again.
 
 ## Privacy
 
@@ -61,8 +58,16 @@ If the file is missing, corrupt, or contains invalid values, the app falls back 
 - Settings are stored only on this PC as plain local JSON.
 - Reminder messages are built into the app; nothing is fetched.
 
+## Uninstall
+
+1. Choose **Exit** from the tray menu.
+2. Delete the extracted `Stretching-v1.0.0-win-x64` folder.
+3. Optionally, delete `%LOCALAPPDATA%\Stretching` to remove your saved settings.
+
 ## Limitations
 
+- The app is unsigned, so Windows SmartScreen may warn about an unknown publisher on first launch. Choose **More info** → **Run anyway** if you are comfortable with the download.
+- Windows Defender may take a moment to scan the app the first time it runs.
 - Snooze is fixed at five minutes.
 - Reminder messages are chosen randomly from the enabled categories; message history is not saved.
 - Consecutive category repeats are avoided when more than one category is enabled.
@@ -70,10 +75,21 @@ If the file is missing, corrupt, or contains invalid values, the app falls back 
 - No auto-start with Windows yet.
 - No installer, auto-update, or code signing yet.
 - The reminder popup is topmost and can take focus.
-- Only one instance can run; launching a second copy shows a message and exits.
 - Closing the Settings window hides it rather than quitting the app.
 
-## Build from source
+## Verifying your download
+
+Each release includes a SHA256 checksum file next to the ZIP. On Windows PowerShell you can run:
+
+```powershell
+Get-FileHash .\Stretching-v1.0.0-win-x64.zip -Algorithm SHA256
+```
+
+Compare the result with the hash shown on the release page.
+
+## For developers: build from source
+
+Building from source requires the .NET 10 SDK.
 
 ```powershell
 cd D:\dev\projects\stretching
@@ -89,9 +105,7 @@ If `dotnet` is not on your PATH, use the full path to the SDK:
 
 Build output goes to `src\Stretching\bin\Debug\net10.0-windows\`.
 
-## Testing
-
-See [TESTING.md](TESTING.md) for the manual test checklist, including DPI, accessibility, multi-monitor, and resource-leak checks.
+See [TESTING.md](TESTING.md) for the manual test checklist.
 
 ## License
 

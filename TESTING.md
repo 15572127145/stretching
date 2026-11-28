@@ -120,6 +120,26 @@ Use a Release build and built-in Windows tools. Do not add diagnostic code to th
 
 A small one-time increase after the first Settings open is expected; repeated opens should not keep increasing the counts.
 
+## Release package and clean machine
+
+- [ ] The self-contained win-x64 publish succeeds.
+- [ ] Publish output contains `Stretching.exe` and no `.pdb`.
+- [ ] `Stretching.exe` file properties show version `1.0.0`.
+- [ ] The ZIP contains `Stretching.exe`, `README.md`, and `LICENSE` inside a top-level `Stretching-v1.0.0-win-x64` folder.
+- [ ] The SHA256 checksum matches the value published with the release.
+- [ ] On a clean Windows Sandbox or VM without .NET:
+  - [ ] `where dotnet` fails.
+  - [ ] The ZIP extracts cleanly.
+  - [ ] `Stretching.exe` launches without an installer, .NET, or an admin prompt.
+  - [ ] The tray icon appears and can be pinned from the overflow flyout.
+  - [ ] The reminder popup shows a category heading and message; Done, Snooze, Escape, Enter, and X work.
+  - [ ] Settings open, save, and persist after the app restarts.
+  - [ ] Pause/Resume works and the tray tooltip updates.
+  - [ ] Launching a second copy shows the already-running message.
+  - [ ] Exit leaves no `Stretching` process running.
+  - [ ] Only expected files are created: `%LOCALAPPDATA%\Stretching\settings.json` after Save, and the `%TEMP%\.net\Stretching` single-file extraction folder.
+- [ ] SmartScreen behavior is noted and explained in the README/release notes.
+
 ## Documentation
 
 - [ ] README instructions match the current behavior.
