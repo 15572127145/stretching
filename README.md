@@ -1,128 +1,122 @@
 # Stretching
 
-A small, lightweight Windows tray app that reminds you to correct your posture, stretch, move, and drink water.
+Stretching is a lightweight, non-obtrusive Windows tray app that reminds you to check your posture, stretch, move, and drink water. It runs quietly in the notification area, has no main window, and makes no network requests. It is built to stay out of your way: one timer, no polling loop, and no background service.
 
-## Download and run
+**v1.0.0** · Windows 11 x64 (tested) · MIT License
 
-1. Download `Stretching-v1.0.0-win-x64.zip` from the GitHub **Releases** page.
-2. Extract the ZIP anywhere you like.
-3. Run `Stretching.exe`.
+## Features
 
-No installer is required. No .NET installation is required. No administrator rights are required. The app is portable: stop it, then delete the extracted folder to remove the program.
+- Four categories: **Posture**, **Stretch**, **Movement**, and **Water**.
+- A reminder every **1–240 minutes** (default: 30).
+- **Snooze** for 5, 10, 15, or 20 minutes (default: 5).
+- Pause/resume, custom messages, and sleep/lock awareness.
+- No installer, .NET install, administrator rights, accounts, telemetry, or internet.
+- Only one copy can run at a time.
 
 ## Requirements
 
-- Windows 11 (recommended; developed and tested there).
-- Windows 10 22H2 is best-effort and has not been formally tested.
-- 64-bit Windows (x64).
+- 64-bit Windows. Windows 11 is tested; Windows 10 22H2 is best-effort.
+- No .NET installation or administrator rights needed.
 
-## Usage
+## Download and run
 
-1. Start `Stretching.exe`. The app appears in the notification area; it has no main window.
-2. If you do not see the icon, click the `^` chevron in the taskbar to open the overflow flyout, then drag the icon onto the taskbar to pin it.
-3. Right-click the tray icon to use:
-   - **Pause reminders** / **Resume reminders**
-   - **Settings...**
-   - **Exit**
-4. When a reminder appears:
-   - Read the message.
-   - Click **Done** to dismiss it.
-   - Click **Snooze** to postpone it for your configured duration.
-   - Press **Escape** or the window **X** to dismiss it.
-5. Choose **Exit** from the tray menu to quit the app completely.
+1. Download `Stretching-v1.0.0-win-x64.zip` from the [Releases page](https://github.com/loving5/stretching/releases).
+2. Extract the ZIP. Do not run the app from inside the ZIP preview.
+3. Run `Stretching.exe`.
+4. If the tray icon is hidden, click the **`^`** chevron and drag it onto the taskbar.
 
-Only one copy can run at a time. Launching a second copy shows a message and exits.
+The first launch may show a SmartScreen warning because the app is unsigned. Choose **More info → Run anyway**, but only for an official download.
 
-## Settings
+## Using Stretching
 
-Open **Settings...** from the tray menu.
+Right-click the tray icon:
 
-- **Reminder interval:** 1–240 minutes. The default is 30 minutes.
-- **Snooze duration:** 5, 10, 15, or 20 minutes. The default is 5 minutes.
-- **Categories:** Posture, Stretch, Movement, and Water. At least one must remain enabled.
-- Each reminder randomly picks one enabled category and shows one message from it.
-- **Save** applies the settings and closes the window.
-- **Cancel**, **Escape**, or the window **X** closes the window without saving.
+- **Pause reminders / Resume reminders** — stops or restarts the timer and hides an open popup.
+- **Settings...** — change the interval, Snooze time, and categories.
+- **Exit** — quits the app. Closing windows does not quit it.
 
-Settings are stored at:
+**Reminders:** the popup appears bottom-right on the monitor containing the mouse and stays on top. It shows a category and one message. **Done**, **Enter**, **Escape**, or **X** dismisses it and schedules the next normal reminder. **Snooze N min** postpones it. Only one popup can be open at a time. Sleep or lock pauses reminders, and a fresh wait starts after you return.
 
-```text
-%LOCALAPPDATA%\Stretching\settings.json
+**Settings:** interval 1–240 minutes (default 30); Snooze 5, 10, 15, or 20 minutes (default 5); at least one category must stay enabled. **Save** applies; **Cancel**, **Escape**, or **X** discards. Changing the interval restarts a pending normal wait; a visible popup is unchanged.
+
+## Custom messages
+
+Edit `%LOCALAPPDATA%\Stretching\messages.json`. It is created on first launch with 25 messages per category and never overwritten. Use Notepad, save as UTF-8, and restart the app.
+
+The file is a JSON object with arrays named `posture`, `stretch`, `movement`, and `water`:
+
+```json
+{
+  "posture": [
+    "Sit back and let the chair support you.",
+    "Drop your shoulders and unclench your jaw."
+  ],
+  "stretch": [
+    "Roll your shoulders back a few times."
+  ],
+  "movement": [
+    "Take a short walk and come back refreshed."
+  ],
+  "water": [
+    "Take a few sips of water."
+  ]
+}
 ```
 
-If the file is missing, corrupt, or contains invalid values, the app falls back to safe defaults instead of failing to start. To reset to defaults, exit the app, delete the file, and start it again.
+Add, change, or remove messages freely, but keep the JSON valid: double quotes, commas between items, no comments, and no trailing comma.
 
-## Custom reminder messages
-
-Reminder messages are stored at:
-
-```text
-%LOCALAPPDATA%\Stretching\messages.json
-```
-
-The file is created on first launch with the built-in messages and is never overwritten on later launches or app updates. It contains four arrays named `posture`, `stretch`, `movement`, and `water`. Edit the text and restart the app to use your changes.
-
-- An empty array disables that category for reminders, even if the category is still enabled in Settings.
-- A missing category uses the built-in default messages for that category.
+- A missing category uses the built-in default messages.
+- An empty array (`[]`) disables that category, even if it is enabled in Settings.
 - Invalid entries are skipped.
-- If the whole file is malformed or unreadable, the app uses the built-in defaults and leaves your file untouched.
+- A malformed file falls back to the built-in messages and leaves your file unchanged.
+- If every enabled category is empty, the popup says **No reminder messages are available.**
 
-## Privacy
+Delete a category to restore its built-ins; delete the file to restore all. Changes apply after restarting the app. Apostrophes written as `\u0027` are normal JSON escaping.
 
-- No accounts, cloud, telemetry, ads, or internet functionality.
-- No network requests are made.
-- Settings are stored only on this PC as plain local JSON.
-- Reminder messages are stored in a local JSON file; nothing is fetched.
+## Files, privacy, and uninstall
 
-## Uninstall
+- **Settings:** `%LOCALAPPDATA%\Stretching\settings.json` (created on the first **Save**).
+- **Messages:** `%LOCALAPPDATA%\Stretching\messages.json`.
+- No network, accounts, telemetry, ads, cloud, or database. Files are plain local JSON and are not encrypted.
+- **Uninstall:** choose **Exit**, delete the extracted app folder, and optionally delete `%LOCALAPPDATA%\Stretching` and `%TEMP%\.net\Stretching`.
 
-1. Choose **Exit** from the tray menu.
-2. Delete the extracted `Stretching-v1.0.0-win-x64` folder.
-3. Optionally, delete `%LOCALAPPDATA%\Stretching` to remove your saved settings and custom messages.
+## Troubleshooting
+
+- **SmartScreen / unknown publisher:** expected for an unsigned app. Use **More info → Run anyway** only for an official download.
+- **No tray icon:** check the `^` overflow area and Task Manager for `Stretching.exe`.
+- **"Stretching is already running":** use the existing tray icon.
+- **No reminders:** check Pause, the interval, the monitor with the mouse, and whether your message arrays are empty.
+- **Custom messages ignored:** restart; check the file path, JSON, key names, and category checkboxes.
+- **Settings won't save:** make sure `%LOCALAPPDATA%\Stretching` exists and is writable.
+- **Can't quit:** use **Exit** from the tray menu.
 
 ## Limitations
 
-- The app is unsigned, so Windows SmartScreen may warn about an unknown publisher on first launch. Choose **More info** → **Run anyway** if you are comfortable with the download.
-- Windows Defender may take a moment to scan the app the first time it runs.
-- Snooze is configurable at 5, 10, 15, or 20 minutes.
-- Reminder messages are chosen randomly from the enabled categories; message history is not saved.
-- Consecutive category repeats are avoided when more than one category is enabled.
-- A category with an empty messages array is excluded from reminders.
-- Category rotation and per-category intervals are not implemented.
-- No auto-start with Windows yet.
-- No installer, auto-update, or code signing yet.
-- The reminder popup is topmost and can take focus.
-- Closing the Settings window hides it rather than quitting the app.
+- One global interval; no per-category intervals or category rotation.
+- No reminder history; pause and pending Snooze are not saved across restarts.
+- Reminders are silent and do not integrate with Focus Assist or full-screen apps. The popup can take focus.
+- The Settings window is not topmost and has no taskbar button.
+- No auto-update, code signing, or start-with-Windows option.
+- Windows 10, high DPI, high contrast, and screen readers are not formally tested.
 
-## Verifying your download
-
-Each release includes a SHA256 checksum file next to the ZIP. On Windows PowerShell you can run:
+## Verify download
 
 ```powershell
 Get-FileHash .\Stretching-v1.0.0-win-x64.zip -Algorithm SHA256
 ```
 
-Compare the result with the hash shown on the release page.
+Compare with the `.sha256` file or the hash on the Releases page.
 
-## For developers: build from source
+## Build from source
 
-Building from source requires the .NET 10 SDK.
+Requires the .NET 10 SDK:
 
 ```powershell
-cd D:\dev\projects\stretching
 dotnet build Stretching.sln
 dotnet run --project src/Stretching
 ```
 
-If `dotnet` is not on your PATH, use the full path to the SDK:
-
-```powershell
-& "C:\Program Files\dotnet\dotnet.exe" build Stretching.sln
-```
-
-Build output goes to `src\Stretching\bin\Debug\net10.0-windows\`.
-
-See [TESTING.md](TESTING.md) for the manual test checklist.
+Build output: `src\Stretching\bin\Debug\net10.0-windows\`. See [TESTING.md](TESTING.md).
 
 ## License
 
