@@ -15,7 +15,8 @@ schema and snooze rules are kept compatible.
 
 - Four reminder categories: **Posture**, **Stretch**, **Movement**, **Water**
 - A quiet dashboard with a live countdown instead of a tray menu
-- Reminder interval from 1 to 240 minutes (5-minute stepper plus presets)
+- A separate interval for each category, 1 to 240 minutes, changed in
+  5-minute steps right on its card
 - Snooze for 5, 10, 15 or 20 minutes
 - Pause and resume with one click (or `space`)
 - Random messages that avoid repeating the previous one
@@ -85,7 +86,7 @@ bottom-right as a small always-on-top notification.
 | show a reminder now | click **Now**, or press `r` |
 | dismiss a reminder | **Done**, `esc`, `enter` or `space` |
 | snooze a reminder | **Snooze**, or press `s` |
-| change the interval | `-` / `+` in 5-minute steps, or the `15m` … `90m` presets |
+| change a category interval | `-` / `+` on that category's card |
 | edit messages | edit `messages.json`, then **Reload messages** |
 
 Closing the dashboard quits the app.
@@ -105,6 +106,10 @@ Set `STRETCHING_DATA_DIR` to override the location, which is handy for testing.
 ```json
 {
   "reminderIntervalMinutes": 30,
+  "postureIntervalMinutes": 30,
+  "stretchIntervalMinutes": 45,
+  "movementIntervalMinutes": 60,
+  "waterIntervalMinutes": 90,
   "snoozeMinutes": 5,
   "postureEnabled": true,
   "stretchEnabled": true,
@@ -112,6 +117,12 @@ Set `STRETCHING_DATA_DIR` to override the location, which is handy for testing.
   "waterEnabled": true
 }
 ```
+
+`postureIntervalMinutes`, `stretchIntervalMinutes`, `movementIntervalMinutes`
+and `waterIntervalMinutes` are the real schedules. The older
+`reminderIntervalMinutes` field is kept for compatibility with the original
+app and is saved as the shortest enabled interval. Old files that only have
+`reminderIntervalMinutes` migrate to the same interval on every category.
 
 `messages.json` is an object with a string array per category. Missing
 categories fall back to the built-in messages. An empty array means that category
@@ -129,8 +140,8 @@ every category is empty:
 
 ## differences from the original
 
-- GPUI has no tray-icon API, so the dashboard is a real window instead of a
-  notification-area icon. Closing it quits.
+- GPUI has no tray-icon API, so this frontend has no notification-area icon and
+  closing the dashboard quits. The egui frontend has the tray icon.
 - Single-instance startup exits quietly instead of showing a second-window
   warning.
 - Lock-screen awareness is not implemented cross-platform. Suspended sessions
@@ -141,7 +152,7 @@ every category is empty:
 ## see also
 
 A second implementation of the same app using **egui + wgpu** instead of GPUI
-lives in [`../egui`](../egui).
+lives in `../stretching-egui` in this workspace.
 
 ## license
 

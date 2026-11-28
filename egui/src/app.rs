@@ -25,6 +25,10 @@ const POPUP_H: f32 = 232.0;
 pub struct Stretching {
     state: AppState,
     active: Option<ActiveReminder>,
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    tray: Option<crate::tray::Tray>,
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    quitting: bool,
 }
 
 #[derive(Clone)]
@@ -38,6 +42,7 @@ struct View {
     note: Option<String>,
     available: usize,
     empty: [bool; 4],
+    next_snoozed: bool,
 }
 
 #[derive(Copy, Clone)]
@@ -53,9 +58,67 @@ impl Stretching {
         style.spacing.item_spacing = vec2(0.0, 0.0);
         style.spacing.button_padding = vec2(0.0, 0.0);
         cc.egui_ctx.set_style(style);
+
+        #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+        let tray = {
+            let tray = crate::tray::create(&cc.egui_ctx);
+            if tray.is_none() {
+                log::warn!("tray icon could not be created");
+            }
+            tray
+        };
+
         Self {
             state: AppState::new(),
             active: None,
+            #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+            tray,
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            quitting: false,
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+    fn handle_tray(&mut self, ctx: &Context) {
+        let mut commands = Vec::new();
+        if let Some(tray) = &self.tray {
+            while let Some(command) = tray.try_recv() {
+                commands.push(command);
+            }
+        }
+        for command in commands {
+            use crate::tray::TrayCommand;
+            match command {
+                TrayCommand::Show => {
+                    ctx.send_viewport_cmd(ViewportCommand::Visible(true));
+                    ctx.send_viewport_cmd(ViewportCommand::Focus);
+                    ctx.request_repaint();
+                }
+                TrayCommand::TogglePause => {
+                    self.state.toggle_pause();
+                    ctx.request_repaint();
+                }
+                TrayCommand::RemindNow => self.start_reminder_now(ctx),
+                TrayCommand::Quit => {
+                    #[cfg(any(target_os = "windows", target_os = "macos"))]
+                    {
+                        self.quitting = true;
+                    }
+                    ctx.send_viewport_cmd(ViewportCommand::Close);
+                }
+            }
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn handle_close(&mut self, ctx: &Context) {
+        if !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        if !self.quitting && self.tray.is_some() {
+            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(ViewportCommand::Visible(false));
+            ctx.request_repaint();
         }
     }
 
@@ -76,6 +139,7 @@ impl Stretching {
             note: self.state.note.clone(),
             available: self.state.available_categories().len(),
             empty,
+            next_snoozed: self.state.is_snoozed(self.state.next_category),
         }
     }
 
@@ -176,7 +240,7 @@ impl Stretching {
         );
         y += 18.0;
         self.categories(ui, &painter, &view, x, y);
-        y += 64.0 * 2.0 + 10.0 + 16.0;
+        y += 84.0 * 2.0 + 10.0 + 16.0;
 
         ui::text(
             &painter,
@@ -192,7 +256,17 @@ impl Stretching {
             ui,
             &painter,
             &view,
-            Rect::from_min_size(pos2(x, y), vec2(CONTENT_W, 132.0)),
+            Rect::from_min_size(pos2(x, y), vec2(CONTENT_W, 62.0)),
+        );
+
+        ui::text(
+            &painter,
+            pos2(x, full.bottom() - 72.0),
+            Align2::LEFT_TOP,
+            "space pause  ·  r remind now",
+            9.0,
+            Weight::Regular,
+            FAINT,
         );
 
         self.footer(ui, &painter, &view, full);
@@ -305,10 +379,17 @@ impl Stretching {
             "Waiting for you to dismiss it".to_string()
         } else if view.available == 0 {
             "Add messages to messages.json".to_string()
+        } else if view.next_snoozed {
+            format!(
+                "snoozed {} min  ·  then every {} min",
+                view.settings.snooze_minutes,
+                view.settings.interval(view.next_category)
+            )
         } else {
             format!(
                 "every {} min  ·  snooze {} min",
-                view.settings.reminder_interval_minutes, view.settings.snooze_minutes
+                view.settings.interval(view.next_category),
+                view.settings.snooze_minutes
             )
         };
 
@@ -452,8 +533,8 @@ impl Stretching {
             let column = index % 2;
             let row = index / 2;
             let rect = Rect::from_min_size(
-                pos2(x + column as f32 * (card_w + 10.0), top + row as f32 * 74.0),
-                vec2(card_w, 64.0),
+                pos2(x + column as f32 * (card_w + 10.0), top + row as f32 * 94.0),
+                vec2(card_w, 84.0),
             );
             self.category_card(ui, painter, view, rect, *category, index);
         }
@@ -470,13 +551,15 @@ impl Stretching {
     ) {
         let enabled = view.settings.enabled(category);
         let empty = view.empty[index];
+        let interval = view.settings.interval(category);
         let color = ui::rgb(category.color());
-        let response = ui.interact(
-            rect,
+        let top_rect = Rect::from_min_size(rect.min, vec2(rect.width(), 52.0));
+        let toggle_response = ui.interact(
+            top_rect,
             ui.id().with(("category", category.key())),
             Sense::click(),
         );
-        let hovered = response.hovered();
+        let hovered = toggle_response.hovered();
         let base = Color32::from_rgb(0x0a, 0x10, 0x13);
         let fill = if enabled {
             blend(base, color, if hovered { 0.10 } else { 0.06 })
@@ -498,7 +581,7 @@ impl Stretching {
         );
 
         let tile = Rect::from_min_size(
-            pos2(rect.left() + 12.0, rect.center().y - 15.0),
+            pos2(rect.left() + 12.0, rect.top() + 11.0),
             vec2(30.0, 30.0),
         );
         painter.rect(
@@ -523,7 +606,7 @@ impl Stretching {
         let text_x = tile.right() + 10.0;
         ui::text(
             painter,
-            pos2(text_x, rect.center().y - 8.0),
+            pos2(text_x, rect.top() + 18.0),
             Align2::LEFT_CENTER,
             category.name(),
             12.5,
@@ -532,7 +615,7 @@ impl Stretching {
         );
         ui::text(
             painter,
-            pos2(text_x, rect.center().y + 8.0),
+            pos2(text_x, rect.top() + 34.0),
             Align2::LEFT_CENTER,
             if empty && enabled {
                 "no messages yet"
@@ -549,16 +632,111 @@ impl Stretching {
         );
 
         let toggle_rect = Rect::from_min_size(
-            pos2(rect.right() - 12.0 - 32.0, rect.center().y - 9.0),
+            pos2(rect.right() - 12.0 - 32.0, rect.top() + 17.0),
             vec2(32.0, 18.0),
         );
         ui::toggle(painter, toggle_rect, enabled, color);
 
-        ui::set_pointer_cursor(ui, &response);
-        if response.clicked() {
+        ui::set_pointer_cursor(ui, &toggle_response);
+        if toggle_response.clicked() {
             self.state.toggle_category(category);
             ui.ctx().request_repaint();
         }
+
+        let inset = Rect::from_min_size(
+            pos2(rect.left() + 12.0, rect.top() + 52.0),
+            vec2(rect.width() - 24.0, 22.0),
+        );
+        let inset_fill = blend(base, Color32::WHITE, 0.035);
+        painter.rect(
+            inset,
+            egui::Rounding::same(7.0),
+            inset_fill,
+            Stroke::new(1.0_f32, blend(base, Color32::WHITE, 0.05)),
+        );
+        ui::text(
+            painter,
+            pos2(inset.left() + 8.0, inset.center().y),
+            Align2::LEFT_CENTER,
+            "every",
+            9.0,
+            Weight::Regular,
+            FAINT,
+        );
+        ui::text(
+            painter,
+            pos2(inset.left() + 37.0, inset.center().y),
+            Align2::LEFT_CENTER,
+            format!("{interval}m"),
+            10.5,
+            Weight::Medium,
+            if enabled { TEXT } else { MUTED },
+        );
+
+        let minus_rect = Rect::from_min_size(
+            pos2(inset.right() - 45.0, inset.top() + 1.0),
+            vec2(20.0, 20.0),
+        );
+        let plus_rect = Rect::from_min_size(
+            pos2(inset.right() - 23.0, inset.top() + 1.0),
+            vec2(20.0, 20.0),
+        );
+        if self.small_step(
+            ui,
+            painter,
+            minus_rect,
+            ("minus", category.key()),
+            ui::Icon::Minus,
+            inset_fill,
+        ) {
+            self.state.set_interval(
+                category,
+                interval.saturating_sub(5).max(MIN_INTERVAL_MINUTES),
+            );
+            ui.ctx().request_repaint();
+        }
+        if self.small_step(
+            ui,
+            painter,
+            plus_rect,
+            ("plus", category.key()),
+            ui::Icon::Plus,
+            inset_fill,
+        ) {
+            self.state
+                .set_interval(category, (interval + 5).min(MAX_INTERVAL_MINUTES));
+            ui.ctx().request_repaint();
+        }
+    }
+
+    fn small_step(
+        &self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        rect: Rect,
+        id: (&'static str, &'static str),
+        icon: ui::Icon,
+        background: Color32,
+    ) -> bool {
+        let response = ui.interact(rect, ui.id().with(id), Sense::click());
+        if response.hovered() {
+            painter.rect(
+                rect,
+                egui::Rounding::same(5.0),
+                blend(background, Color32::WHITE, 0.08),
+                Stroke::NONE,
+            );
+        }
+        ui::icon(
+            painter,
+            icon,
+            rect.center(),
+            10.0,
+            if response.hovered() { TEXT } else { MUTED },
+            background,
+        );
+        ui::set_pointer_cursor(ui, &response);
+        response.clicked()
     }
 
     fn rhythm(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, view: &View, rect: Rect) {
@@ -573,101 +751,7 @@ impl Stretching {
         let inner_right = rect.right() - 14.0;
         ui::text(
             painter,
-            pos2(inner_left, rect.top() + 25.0),
-            Align2::LEFT_CENTER,
-            "Remind me every",
-            11.5,
-            Weight::Regular,
-            MUTED,
-        );
-
-        let plus = Rect::from_min_size(
-            pos2(inner_right - 26.0, rect.top() + 12.0),
-            vec2(26.0, 26.0),
-        );
-        let value = Rect::from_min_size(
-            pos2(plus.left() - 6.0 - 58.0, rect.top() + 12.0),
-            vec2(58.0, 26.0),
-        );
-        let minus = Rect::from_min_size(
-            pos2(value.left() - 6.0 - 26.0, rect.top() + 12.0),
-            vec2(26.0, 26.0),
-        );
-        if self.stepper(ui, painter, minus, "interval-minus", ui::Icon::Minus) {
-            self.state.set_interval(
-                view.settings
-                    .reminder_interval_minutes
-                    .saturating_sub(5)
-                    .max(MIN_INTERVAL_MINUTES),
-            );
-            ui.ctx().request_repaint();
-        }
-        if self.stepper(ui, painter, plus, "interval-plus", ui::Icon::Plus) {
-            self.state.set_interval(
-                (view.settings.reminder_interval_minutes + 5).min(MAX_INTERVAL_MINUTES),
-            );
-            ui.ctx().request_repaint();
-        }
-
-        let number = view.settings.reminder_interval_minutes.to_string();
-        let number_w = ui::text_width(painter, &number, 19.0, Weight::SemiBold);
-        let min_w = ui::text_width(painter, "min", 9.5, Weight::Regular);
-        let total = number_w + 3.0 + min_w;
-        let start = value.center().x - total * 0.5;
-        ui::text(
-            painter,
-            pos2(start, value.center().y),
-            Align2::LEFT_CENTER,
-            number,
-            19.0,
-            Weight::SemiBold,
-            TEXT,
-        );
-        ui::text(
-            painter,
-            pos2(start + number_w + 3.0, value.center().y),
-            Align2::LEFT_CENTER,
-            "min",
-            9.5,
-            Weight::Regular,
-            FAINT,
-        );
-
-        let presets = [15u32, 30, 45, 60, 90];
-        let gap = 6.0;
-        let chip_w = (inner_right - inner_left - gap * 4.0) / 5.0;
-        for (i, minutes) in presets.into_iter().enumerate() {
-            let chip_rect = Rect::from_min_size(
-                pos2(inner_left + i as f32 * (chip_w + gap), rect.top() + 44.0),
-                vec2(chip_w, 24.0),
-            );
-            let response = ui::chip(
-                ui,
-                chip_rect,
-                ui.id().with(("preset", minutes)),
-                &format!("{minutes}m"),
-                view.settings.reminder_interval_minutes == minutes,
-                ACCENT,
-                true,
-            );
-            if response.clicked() {
-                self.state.set_interval(minutes);
-                ui.ctx().request_repaint();
-            }
-        }
-
-        painter.rect_filled(
-            Rect::from_min_size(
-                pos2(inner_left, rect.top() + 77.0),
-                vec2(inner_right - inner_left, 1.0),
-            ),
-            0.0,
-            blend(BG_BOTTOM, Color32::WHITE, 0.08),
-        );
-
-        ui::text(
-            painter,
-            pos2(inner_left, rect.top() + 98.0),
+            pos2(inner_left, rect.top() + 31.0),
             Align2::LEFT_CENTER,
             "Snooze for",
             11.5,
@@ -678,7 +762,7 @@ impl Stretching {
         let snooze_start = inner_right - snooze_total;
         for (i, minutes) in ALLOWED_SNOOZE_MINUTES.iter().enumerate() {
             let chip_rect = Rect::from_min_size(
-                pos2(snooze_start + i as f32 * 39.0, rect.top() + 86.0),
+                pos2(snooze_start + i as f32 * 39.0, rect.top() + 19.0),
                 vec2(34.0, 24.0),
             );
             let response = ui::chip(
@@ -695,38 +779,16 @@ impl Stretching {
                 ui.ctx().request_repaint();
             }
         }
-    }
 
-    fn stepper(
-        &self,
-        ui: &egui::Ui,
-        painter: &egui::Painter,
-        rect: Rect,
-        id: &'static str,
-        icon: ui::Icon,
-    ) -> bool {
-        let response = ui.interact(rect, ui.id().with(id), Sense::click());
-        let hovered = response.hovered();
-        painter.rect(
-            rect,
-            egui::Rounding::same(8.0),
-            if hovered {
-                blend(BG_BOTTOM, Color32::WHITE, 0.09)
-            } else {
-                blend(BG_BOTTOM, Color32::WHITE, 0.045)
-            },
-            Stroke::new(1.0_f32, blend(BG_BOTTOM, Color32::WHITE, 0.07)),
-        );
-        ui::icon(
+        ui::text(
             painter,
-            icon,
-            rect.center(),
-            12.0,
-            MUTED,
-            blend(BG_BOTTOM, Color32::WHITE, 0.045),
+            pos2(inner_left, rect.top() + 48.0),
+            Align2::LEFT_TOP,
+            "Each card has its own interval.",
+            9.0,
+            Weight::Regular,
+            FAINT,
         );
-        ui::set_pointer_cursor(ui, &response);
-        response.clicked()
     }
 
     fn footer(&mut self, ui: &mut egui::Ui, painter: &egui::Painter, view: &View, full: Rect) {
@@ -839,6 +901,10 @@ impl Stretching {
 
 impl eframe::App for Stretching {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        #[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+        self.handle_tray(ctx);
+        #[cfg(any(target_os = "windows", target_os = "macos"))]
+        self.handle_close(ctx);
         self.handle_keys(ctx);
         self.tick(ctx);
 

@@ -1,7 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod app;
+mod icon;
 mod model;
+#[cfg(any(target_os = "windows", target_os = "macos", target_os = "linux"))]
+mod tray;
 mod ui;
 
 use std::fs::File;
@@ -34,6 +37,7 @@ fn main() -> eframe::Result<()> {
             .with_max_inner_size([app::WINDOW_W, app::WINDOW_H])
             .with_resizable(false)
             .with_decorations(true)
+            .with_icon(icon::icon_data())
             .with_app_id("stretching"),
         centered: true,
         vsync: true,

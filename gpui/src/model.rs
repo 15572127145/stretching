@@ -73,10 +73,16 @@ impl Category {
     }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
+    /// Kept for compatibility with the original app. New files use the
+    /// per-category intervals below; this is saved as the shortest enabled one.
     pub reminder_interval_minutes: u32,
+    pub posture_interval_minutes: u32,
+    pub stretch_interval_minutes: u32,
+    pub movement_interval_minutes: u32,
+    pub water_interval_minutes: u32,
     pub snooze_minutes: u32,
     pub posture_enabled: bool,
     pub stretch_enabled: bool,
@@ -88,6 +94,10 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             reminder_interval_minutes: DEFAULT_INTERVAL_MINUTES,
+            posture_interval_minutes: DEFAULT_INTERVAL_MINUTES,
+            stretch_interval_minutes: DEFAULT_INTERVAL_MINUTES,
+            movement_interval_minutes: DEFAULT_INTERVAL_MINUTES,
+            water_interval_minutes: DEFAULT_INTERVAL_MINUTES,
             snooze_minutes: DEFAULT_SNOOZE_MINUTES,
             posture_enabled: true,
             stretch_enabled: true,
@@ -97,12 +107,54 @@ impl Default for Settings {
     }
 }
 
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct SettingsFile {
+    reminder_interval_minutes: Option<u32>,
+    posture_interval_minutes: Option<u32>,
+    stretch_interval_minutes: Option<u32>,
+    movement_interval_minutes: Option<u32>,
+    water_interval_minutes: Option<u32>,
+    snooze_minutes: Option<u32>,
+    posture_enabled: Option<bool>,
+    stretch_enabled: Option<bool>,
+    movement_enabled: Option<bool>,
+    water_enabled: Option<bool>,
+}
+
 impl Settings {
-    pub fn normalize(&mut self) {
-        if !(MIN_INTERVAL_MINUTES..=MAX_INTERVAL_MINUTES).contains(&self.reminder_interval_minutes)
-        {
-            self.reminder_interval_minutes = DEFAULT_INTERVAL_MINUTES;
+    fn from_file(file: SettingsFile) -> Self {
+        let legacy = file
+            .reminder_interval_minutes
+            .unwrap_or(DEFAULT_INTERVAL_MINUTES);
+        let mut settings = Self {
+            reminder_interval_minutes: legacy,
+            posture_interval_minutes: file.posture_interval_minutes.unwrap_or(legacy),
+            stretch_interval_minutes: file.stretch_interval_minutes.unwrap_or(legacy),
+            movement_interval_minutes: file.movement_interval_minutes.unwrap_or(legacy),
+            water_interval_minutes: file.water_interval_minutes.unwrap_or(legacy),
+            snooze_minutes: file.snooze_minutes.unwrap_or(DEFAULT_SNOOZE_MINUTES),
+            posture_enabled: file.posture_enabled.unwrap_or(true),
+            stretch_enabled: file.stretch_enabled.unwrap_or(true),
+            movement_enabled: file.movement_enabled.unwrap_or(true),
+            water_enabled: file.water_enabled.unwrap_or(true),
+        };
+        settings.normalize();
+        settings
+    }
+
+    fn repair_interval(value: &mut u32) {
+        if !(MIN_INTERVAL_MINUTES..=MAX_INTERVAL_MINUTES).contains(value) {
+            *value = DEFAULT_INTERVAL_MINUTES;
         }
+    }
+
+    pub fn normalize(&mut self) {
+        Self::repair_interval(&mut self.reminder_interval_minutes);
+        Self::repair_interval(&mut self.posture_interval_minutes);
+        Self::repair_interval(&mut self.stretch_interval_minutes);
+        Self::repair_interval(&mut self.movement_interval_minutes);
+        Self::repair_interval(&mut self.water_interval_minutes);
         if !ALLOWED_SNOOZE_MINUTES.contains(&self.snooze_minutes) {
             self.snooze_minutes = DEFAULT_SNOOZE_MINUTES;
         }
@@ -136,11 +188,43 @@ impl Settings {
         }
     }
 
+    pub fn interval(&self, category: Category) -> u32 {
+        match category {
+            Category::Posture => self.posture_interval_minutes,
+            Category::Stretch => self.stretch_interval_minutes,
+            Category::Movement => self.movement_interval_minutes,
+            Category::Water => self.water_interval_minutes,
+        }
+    }
+
+    pub fn set_interval(&mut self, category: Category, minutes: u32) {
+        let minutes = minutes.clamp(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES);
+        match category {
+            Category::Posture => self.posture_interval_minutes = minutes,
+            Category::Stretch => self.stretch_interval_minutes = minutes,
+            Category::Movement => self.movement_interval_minutes = minutes,
+            Category::Water => self.water_interval_minutes = minutes,
+        }
+    }
+
     pub fn enabled_count(&self) -> usize {
         Category::ALL
             .iter()
             .filter(|category| self.enabled(**category))
             .count()
+    }
+
+    fn shortest_enabled_interval(&self) -> u32 {
+        Category::ALL
+            .iter()
+            .filter(|category| self.enabled(**category))
+            .map(|category| self.interval(*category))
+            .min()
+            .unwrap_or(DEFAULT_INTERVAL_MINUTES)
+    }
+
+    fn sync_legacy_interval(&mut self) {
+        self.reminder_interval_minutes = self.shortest_enabled_interval();
     }
 }
 
@@ -236,11 +320,8 @@ fn load_settings() -> Settings {
     let Ok(text) = fs::read_to_string(&path) else {
         return Settings::default();
     };
-    match serde_json::from_str::<Settings>(&text) {
-        Ok(mut settings) => {
-            settings.normalize();
-            settings
-        }
+    match serde_json::from_str::<SettingsFile>(&text) {
+        Ok(file) => Settings::from_file(file),
         Err(_) => Settings::default(),
     }
 }
@@ -250,6 +331,7 @@ pub fn save_settings(settings: &Settings) -> io::Result<()> {
     fs::create_dir_all(&dir)?;
     let mut settings = settings.clone();
     settings.normalize();
+    settings.sync_legacy_interval();
     let text = serde_json::to_string_pretty(&settings)
         .map_err(|error| io::Error::new(io::ErrorKind::Other, error))?;
     fs::write(dir.join("settings.json"), text)
@@ -350,13 +432,26 @@ pub struct AppState {
     pub messages: Messages,
     pub paused: bool,
     pub popup_open: bool,
+    /// Next due time for each category, indexed by `category_index`.
+    pub due: [Option<SystemTime>; 4],
+    /// Earliest due time for the UI and the ticker.
     pub next_due: Option<SystemTime>,
     pub next_category: Category,
-    pub snooze_pending: bool,
+    pub active_category: Option<Category>,
+    /// Whether each category's next due time came from a snooze.
+    pub snoozed: [bool; 4],
     pub note: Option<String>,
-    last_category: Option<Category>,
     last_message: Option<String>,
     rng: Rng,
+}
+
+fn category_index(category: Category) -> usize {
+    match category {
+        Category::Posture => 0,
+        Category::Stretch => 1,
+        Category::Movement => 2,
+        Category::Water => 3,
+    }
 }
 
 impl AppState {
@@ -368,23 +463,21 @@ impl AppState {
             messages,
             paused: false,
             popup_open: false,
+            due: [None; 4],
             next_due: None,
             next_category: Category::Posture,
-            snooze_pending: false,
+            active_category: None,
+            snoozed: [false; 4],
             note: None,
-            last_category: None,
             last_message: None,
             rng: Rng::new(),
         };
-        state.pick_next_category();
-        state.schedule(Duration::from_secs(
-            state.settings.reminder_interval_minutes as u64 * 60,
-        ));
+        state.schedule_all();
         state
     }
 
-    pub fn interval(&self) -> Duration {
-        Duration::from_secs(self.settings.reminder_interval_minutes as u64 * 60)
+    pub fn interval_for(&self, category: Category) -> Duration {
+        Duration::from_secs(self.settings.interval(category) as u64 * 60)
     }
 
     pub fn snooze_interval(&self) -> Duration {
@@ -402,51 +495,71 @@ impl AppState {
         let Some(remaining) = self.remaining() else {
             return if self.popup_open { 1.0 } else { 0.0 };
         };
-        let total = if self.snooze_pending {
+        let index = category_index(self.next_category);
+        let total = if self.snoozed[index] {
             self.snooze_interval().as_secs_f32()
         } else {
-            self.interval().as_secs_f32()
+            self.interval_for(self.next_category).as_secs_f32()
         }
         .max(1.0);
         1.0 - (remaining.as_secs_f32() / total).clamp(0.0, 1.0)
     }
 
-    pub fn schedule(&mut self, delay: Duration) {
-        self.next_due = Some(SystemTime::now() + delay);
-        self.popup_open = false;
-        self.snooze_pending = false;
+    pub fn is_snoozed(&self, category: Category) -> bool {
+        self.snoozed[category_index(category)]
     }
 
-    fn schedule_snooze(&mut self) {
-        self.next_due = Some(SystemTime::now() + self.snooze_interval());
-        self.popup_open = false;
-        self.snooze_pending = true;
+    pub fn available(&self, category: Category) -> bool {
+        self.settings.enabled(category) && !self.messages.get(category).is_empty()
     }
 
     pub fn available_categories(&self) -> Vec<Category> {
         Category::ALL
             .iter()
             .copied()
-            .filter(|category| {
-                self.settings.enabled(*category) && !self.messages.get(*category).is_empty()
-            })
+            .filter(|category| self.available(*category))
             .collect()
     }
 
-    pub fn pick_next_category(&mut self) {
-        let available = self.available_categories();
-        if available.is_empty() {
-            self.next_category = Category::Posture;
-            return;
-        }
+    fn schedule_category(&mut self, category: Category, delay: Duration, snoozed: bool) {
+        self.due[category_index(category)] = Some(SystemTime::now() + delay);
+        self.snoozed[category_index(category)] = snoozed;
+    }
 
-        let mut candidates = available;
-        if candidates.len() > 1 {
-            if let Some(last) = self.last_category {
-                candidates.retain(|category| *category != last);
+    fn clear_category(&mut self, category: Category) {
+        self.due[category_index(category)] = None;
+        self.snoozed[category_index(category)] = false;
+    }
+
+    pub fn schedule_all(&mut self) {
+        for category in Category::ALL {
+            if self.available(category) {
+                let interval = self.interval_for(category);
+                self.schedule_category(category, interval, false);
+            } else {
+                self.clear_category(category);
             }
         }
-        self.next_category = candidates[self.rng.index(candidates.len())];
+        self.recompute_next();
+    }
+
+    fn recompute_next(&mut self) {
+        let mut best: Option<(Category, SystemTime)> = None;
+        for category in Category::ALL {
+            if !self.available(category) {
+                continue;
+            }
+            let Some(due) = self.due[category_index(category)] else {
+                continue;
+            };
+            if best.map_or(true, |(_, current)| due < current) {
+                best = Some((category, due));
+            }
+        }
+        self.next_due = best.map(|(_, due)| due);
+        if let Some((category, _)) = best {
+            self.next_category = category;
+        }
     }
 
     fn pick_message(&mut self, category: Category) -> String {
@@ -471,8 +584,10 @@ impl AppState {
         let available = self.available_categories();
         let category = if available.is_empty() {
             None
-        } else {
+        } else if available.contains(&self.next_category) {
             Some(self.next_category)
+        } else {
+            Some(available[0])
         };
 
         let message = match category {
@@ -481,14 +596,16 @@ impl AppState {
         };
 
         if let Some(category) = category {
+            self.clear_category(category);
             self.next_category = category;
+            self.active_category = Some(category);
+        } else {
+            self.active_category = None;
         }
 
-        self.last_category = category;
         self.last_message = Some(message.clone());
         self.popup_open = true;
         self.next_due = None;
-        self.snooze_pending = false;
 
         ActiveReminder {
             category,
@@ -497,38 +614,39 @@ impl AppState {
         }
     }
 
-    pub fn dismiss(&mut self) {
-        self.popup_open = false;
-        self.active_cleared();
-        if self.paused {
-            self.next_due = None;
-        } else {
-            self.pick_next_category();
-            let interval = self.interval();
-            self.schedule(interval);
+    fn finish_active(&mut self, delay: Duration, snoozed: bool) {
+        let active = self.active_category.take();
+        if let Some(category) = active {
+            if !self.paused && self.available(category) {
+                self.schedule_category(category, delay, snoozed);
+            }
         }
+        self.popup_open = false;
+        self.recompute_next();
+    }
+
+    pub fn dismiss(&mut self) {
+        let delay = self
+            .active_category
+            .map(|category| self.interval_for(category))
+            .unwrap_or_else(|| self.interval_for(self.next_category));
+        self.finish_active(delay, false);
     }
 
     pub fn snooze(&mut self) {
-        self.popup_open = false;
-        self.active_cleared();
-        if self.paused {
-            self.next_due = None;
-        } else {
-            self.pick_next_category();
-            self.schedule_snooze();
-        }
+        let delay = self.snooze_interval();
+        self.finish_active(delay, true);
     }
 
-    fn active_cleared(&mut self) {
-        self.snooze_pending = false;
-    }
-
+    /// Used when showing the reminder window failed: put the category back on
+    /// its normal schedule instead of leaving it unscheduled.
+    #[allow(dead_code)]
     pub fn cancel_reminder(&mut self) {
-        self.popup_open = false;
-        self.pick_next_category();
-        let interval = self.interval();
-        self.schedule(interval);
+        let delay = self
+            .active_category
+            .map(|category| self.interval_for(category))
+            .unwrap_or_else(|| self.interval_for(self.next_category));
+        self.finish_active(delay, false);
     }
 
     pub fn toggle_pause(&mut self) {
@@ -537,28 +655,34 @@ impl AppState {
         }
         if self.paused {
             self.paused = false;
-            self.pick_next_category();
-            let interval = self.interval();
-            self.schedule(interval);
+            self.schedule_all();
             self.note = None;
         } else {
             self.paused = true;
+            self.due = [None; 4];
+            self.snoozed = [false; 4];
             self.next_due = None;
             self.note = None;
         }
     }
 
-    pub fn set_interval(&mut self, minutes: u32) {
+    pub fn set_interval(&mut self, category: Category, minutes: u32) {
         let minutes = minutes.clamp(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES);
-        if minutes == self.settings.reminder_interval_minutes {
+        if minutes == self.settings.interval(category) {
             return;
         }
-        self.settings.reminder_interval_minutes = minutes;
+        self.settings.set_interval(category, minutes);
         self.save();
 
-        if !self.paused && !self.popup_open && !self.snooze_pending {
-            self.schedule(self.interval());
+        if !self.paused && !(self.popup_open && self.active_category == Some(category)) {
+            if self.available(category) {
+                let interval = self.interval_for(category);
+                self.schedule_category(category, interval, false);
+            } else {
+                self.clear_category(category);
+            }
         }
+        self.recompute_next();
     }
 
     pub fn set_snooze(&mut self, minutes: u32) {
@@ -581,18 +705,33 @@ impl AppState {
         self.settings.set_enabled(category, !enabled);
         self.save();
 
-        let available = self.available_categories();
-        if !available.is_empty() && !available.contains(&self.next_category) {
-            self.pick_next_category();
+        if !enabled {
+            if !self.paused {
+                let interval = self.interval_for(category);
+                self.schedule_category(category, interval, false);
+            }
+        } else {
+            self.clear_category(category);
         }
+        self.recompute_next();
         self.note = None;
     }
 
     pub fn reload_messages(&mut self) {
         self.messages = load_messages();
-        if !self.available_categories().contains(&self.next_category) {
-            self.pick_next_category();
+        for category in Category::ALL {
+            if !self.available(category) {
+                self.clear_category(category);
+            } else if !self.paused
+                && self.due[category_index(category)].is_none()
+                && !(self.popup_open && self.active_category == Some(category))
+            {
+                let interval = self.interval_for(category);
+                self.schedule_category(category, interval, false);
+            }
         }
+        self.recompute_next();
+
         let count = self.available_categories().len();
         self.note = Some(if count == 0 {
             "No messages available. Add some to messages.json.".to_string()
@@ -742,6 +881,10 @@ mod tests {
     fn settings_normalize_repairs_bad_values() {
         let mut settings = Settings {
             reminder_interval_minutes: 0,
+            posture_interval_minutes: 300,
+            stretch_interval_minutes: 0,
+            movement_interval_minutes: 60,
+            water_interval_minutes: 45,
             snooze_minutes: 7,
             posture_enabled: false,
             stretch_enabled: false,
@@ -750,9 +893,43 @@ mod tests {
         };
         settings.normalize();
         assert_eq!(settings.reminder_interval_minutes, DEFAULT_INTERVAL_MINUTES);
+        assert_eq!(settings.posture_interval_minutes, DEFAULT_INTERVAL_MINUTES);
+        assert_eq!(settings.stretch_interval_minutes, DEFAULT_INTERVAL_MINUTES);
+        assert_eq!(settings.movement_interval_minutes, 60);
+        assert_eq!(settings.water_interval_minutes, 45);
         assert_eq!(settings.snooze_minutes, DEFAULT_SNOOZE_MINUTES);
         assert!(settings.has_any_category());
         assert_eq!(settings.enabled_count(), 4);
+    }
+
+    #[test]
+    fn old_settings_file_migrates_to_per_category_intervals() {
+        let file: SettingsFile =
+            serde_json::from_str(r#"{"reminderIntervalMinutes":45,"snoozeMinutes":10}"#)
+                .expect("valid settings");
+        let settings = Settings::from_file(file);
+        for category in Category::ALL {
+            assert_eq!(settings.interval(category), 45);
+        }
+        assert_eq!(settings.snooze_minutes, 10);
+    }
+
+    #[test]
+    fn per_category_intervals_are_independent() {
+        let file: SettingsFile = serde_json::from_str(
+            r#"{
+                "postureIntervalMinutes": 20,
+                "stretchIntervalMinutes": 40,
+                "movementIntervalMinutes": 60,
+                "waterIntervalMinutes": 90
+            }"#,
+        )
+        .expect("valid settings");
+        let settings = Settings::from_file(file);
+        assert_eq!(settings.interval(Category::Posture), 20);
+        assert_eq!(settings.interval(Category::Stretch), 40);
+        assert_eq!(settings.interval(Category::Movement), 60);
+        assert_eq!(settings.interval(Category::Water), 90);
     }
 
     #[test]

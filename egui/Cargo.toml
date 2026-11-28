@@ -24,3 +24,9 @@ env_logger = "0.11"
 strip = true
 lto = "thin"
 codegen-units = 1
+
+[target.'cfg(any(target_os = "windows", target_os = "macos"))'.dependencies]
+tray-icon = { version = "0.27", default-features = false }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tray-icon = { version = "0.27", default-features = false, features = ["ksni"] }

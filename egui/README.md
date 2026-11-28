@@ -1,8 +1,7 @@
 # stretching · egui edition
 
-The egui frontend of the **stretching** Rust rewrite, built with
-[egui](https://github.com/emilk/egui) and wgpu. The GPUI frontend lives in
-[`../gpui`](../gpui).
+The second implementation of **stretching**, built with
+[egui](https://github.com/emilk/egui) and wgpu instead of GPUI.
 
 Same reminder language, same settings and message files, same keyboard shortcuts.
 The UI is drawn from scratch with egui primitives: hand-drawn icons, Inter and
@@ -16,13 +15,18 @@ Instrument Serif typography, and a fixed 440 × 720 card layout.
 
 - Four reminder categories: **Posture**, **Stretch**, **Movement**, **Water**
 - Live countdown, pause/resume, and a "remind now" action
-- Interval from 1 to 240 minutes (5-minute stepper plus presets)
+- A separate interval for each category, 1 to 240 minutes, changed in
+  5-minute steps right on its card
 - Snooze for 5, 10, 15 or 20 minutes
 - Random messages that avoid repeating the previous one
 - Custom messages in `messages.json`, reloadable without a restart
 - Wall-clock deadlines: a reminder missed during sleep fires on wake
 - One always-on-top 420 × 232 reminder window, created on demand and destroyed
   on dismiss
+- A tray icon on Windows and macOS: close the dashboard to hide it, then use
+  **Show Stretching**, **Pause / resume reminders**, **Remind me now** or
+  **Quit** from the tray. On Linux the tray uses StatusNotifierItem where the
+  desktop supports it; closing the window still quits there.
 - Single instance via an advisory lock
 - Local only: no accounts, telemetry, ads or network calls
 
@@ -81,7 +85,9 @@ image assets to load.
 | show a reminder now | click **Now**, or press `r` |
 | dismiss a reminder | **Done**, `esc`, `enter` or `space` |
 | snooze a reminder | **Snooze**, or press `s` |
-| change the interval | `-` / `+` in 5-minute steps, or the `15m` … `90m` presets |
+| change a category interval | `-` / `+` on that category's card |
+| hide the dashboard | close the window (Windows/macOS) |
+| quit | **Quit** in the tray menu (Windows/macOS) |
 | edit messages | edit `messages.json`, then **Reload messages** |
 
 Closing the dashboard quits the app.
@@ -101,6 +107,10 @@ Settings and messages are shared with the GPUI version:
 ```json
 {
   "reminderIntervalMinutes": 30,
+  "postureIntervalMinutes": 30,
+  "stretchIntervalMinutes": 45,
+  "movementIntervalMinutes": 60,
+  "waterIntervalMinutes": 90,
   "snoozeMinutes": 5,
   "postureEnabled": true,
   "stretchEnabled": true,
@@ -108,6 +118,12 @@ Settings and messages are shared with the GPUI version:
   "waterEnabled": true
 }
 ```
+
+`postureIntervalMinutes`, `stretchIntervalMinutes`, `movementIntervalMinutes`
+and `waterIntervalMinutes` are the real schedules. The older
+`reminderIntervalMinutes` field is kept for compatibility with the original
+app and is saved as the shortest enabled interval. Old files that only have
+`reminderIntervalMinutes` migrate to the same interval on every category.
 
 `messages.json` is an object with a string array per category. Missing
 categories fall back to the built-in messages. An empty array means that category
@@ -124,7 +140,9 @@ will not be scheduled:
 
 ## differences from the original and the GPUI version
 
-- No tray icon. The dashboard is a normal window; closing it quits.
+- The dashboard is a normal window; on Windows/macOS closing it hides it to the
+  tray instead of quitting. On Linux closing quits (the tray icon is shown only
+  where the desktop supports StatusNotifierItem).
 - The reminder is a borderless, always-on-top egui viewport rather than a native
   notification window.
 - Settings save immediately; there is no separate Save/Cancel dialog.

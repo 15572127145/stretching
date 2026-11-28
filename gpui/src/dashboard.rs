@@ -38,6 +38,7 @@ struct Snapshot {
     next_category: Category,
     note: Option<String>,
     available: usize,
+    next_snoozed: bool,
 }
 
 impl Dashboard {
@@ -122,6 +123,7 @@ impl Dashboard {
             next_category: state.next_category,
             note: state.note.clone(),
             available: state.available_categories().len(),
+            next_snoozed: state.is_snoozed(state.next_category),
         }
     }
 
@@ -295,20 +297,12 @@ impl Dashboard {
         cx.notify();
     }
 
-    fn bump_interval(&mut self, delta: i32, cx: &mut Context<Self>) {
+    fn bump_interval(&mut self, category: Category, delta: i32, cx: &mut Context<Self>) {
         self.state.update(cx, |state, cx| {
-            let current = state.settings.reminder_interval_minutes as i32;
+            let current = state.settings.interval(category) as i32;
             let next =
                 (current + delta).clamp(MIN_INTERVAL_MINUTES as i32, MAX_INTERVAL_MINUTES as i32);
-            state.set_interval(next as u32);
-            cx.notify();
-        });
-        cx.notify();
-    }
-
-    fn set_interval(&mut self, minutes: u32, cx: &mut Context<Self>) {
-        self.state.update(cx, |state, cx| {
-            state.set_interval(minutes);
+            state.set_interval(category, next as u32);
             cx.notify();
         });
         cx.notify();
@@ -450,10 +444,17 @@ impl Dashboard {
             "Waiting for you to dismiss it".to_string()
         } else if view.available == 0 {
             "Add messages to messages.json".to_string()
+        } else if view.next_snoozed {
+            format!(
+                "snoozed {} min  ·  then every {} min",
+                view.settings.snooze_minutes,
+                view.settings.interval(view.next_category)
+            )
         } else {
             format!(
                 "every {} min  ·  snooze {} min",
-                view.settings.reminder_interval_minutes, view.settings.snooze_minutes
+                view.settings.interval(view.next_category),
+                view.settings.snooze_minutes
             )
         };
 
@@ -643,16 +644,19 @@ impl Dashboard {
     ) -> impl IntoElement {
         let enabled = view.settings.enabled(category);
         let color = category.color();
+        let interval = view.settings.interval(category);
         let empty = self.state.read(cx).messages.get(category).is_empty();
+        let card_id = SharedString::from(format!("category-{}", category.key()));
+        let down_id = SharedString::from(format!("interval-down-{}", category.key()));
+        let up_id = SharedString::from(format!("interval-up-{}", category.key()));
 
         div()
-            .id(SharedString::from(format!("category-{}", category.key())))
             .flex()
-            .items_center()
-            .gap(px(10.))
-            .h(px(64.))
+            .flex_col()
+            .h(px(84.))
             .flex_1()
-            .px(px(12.))
+            .p(px(12.))
+            .gap(px(8.))
             .rounded(px(16.))
             .bg(if enabled {
                 tint(color, 0.05)
@@ -665,64 +669,127 @@ impl Dashboard {
             } else {
                 hairline(0.04)
             })
-            .cursor_pointer()
-            .hover(|style| style.bg(tint(color, 0.08)))
-            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                this.toggle_category(category, cx)
-            }))
+            .when(enabled, |this| {
+                this.hover(|style| style.bg(tint(color, 0.08)))
+            })
+            .when(!enabled, |this| {
+                this.hover(|style| style.bg(tint(0xffffff, 0.04)))
+            })
+            .child(
+                div()
+                    .id(card_id)
+                    .flex()
+                    .items_center()
+                    .gap(px(10.))
+                    .h(px(30.))
+                    .w_full()
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                        this.toggle_category(category, cx)
+                    }))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .size(px(30.))
+                            .rounded(px(10.))
+                            .bg(if enabled {
+                                tint(color, 0.12)
+                            } else {
+                                tint(0xffffff, 0.04)
+                            })
+                            .child(
+                                svg()
+                                    .path(category.icon())
+                                    .size(px(15.))
+                                    .text_color(solid(if enabled { color } else { FAINT })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .gap(px(1.))
+                            .child(
+                                div()
+                                    .text_size(px(12.5))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(solid(if enabled { TEXT } else { MUTED }))
+                                    .child(category.name()),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(9.5))
+                                    .text_color(if enabled {
+                                        solid(FAINT)
+                                    } else {
+                                        tint(FAINT, 0.7)
+                                    })
+                                    .child(if empty && enabled {
+                                        "no messages yet"
+                                    } else {
+                                        category.subtitle()
+                                    }),
+                            ),
+                    )
+                    .child(toggle_switch(enabled, color)),
+            )
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .size(px(30.))
-                    .rounded(px(10.))
-                    .bg(if enabled {
-                        tint(color, 0.12)
-                    } else {
-                        tint(0xffffff, 0.04)
-                    })
-                    .child(
-                        svg()
-                            .path(category.icon())
-                            .size(px(15.))
-                            .text_color(solid(if enabled { color } else { FAINT })),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .gap(px(1.))
+                    .justify_between()
+                    .h(px(22.))
+                    .px(px(8.))
+                    .rounded(px(7.))
+                    .bg(tint(0xffffff, 0.035))
+                    .border_1()
+                    .border_color(hairline(0.05))
                     .child(
                         div()
-                            .text_size(px(12.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(solid(if enabled { TEXT } else { MUTED }))
-                            .child(category.name()),
+                            .flex()
+                            .items_baseline()
+                            .gap(px(4.))
+                            .child(
+                                div()
+                                    .text_size(px(9.))
+                                    .text_color(solid(FAINT))
+                                    .child("every"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(10.5))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(solid(if enabled { TEXT } else { MUTED }))
+                                    .child(format!("{interval}m")),
+                            ),
                     )
                     .child(
                         div()
-                            .text_size(px(9.5))
-                            .text_color(if enabled {
-                                solid(FAINT)
-                            } else {
-                                tint(FAINT, 0.7)
-                            })
-                            .child(if empty && enabled {
-                                "no messages yet"
-                            } else {
-                                category.subtitle()
-                            }),
+                            .flex()
+                            .items_center()
+                            .gap(px(2.))
+                            .child(step_button(
+                                down_id,
+                                "minus",
+                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    this.bump_interval(category, -5, cx)
+                                }),
+                            ))
+                            .child(step_button(
+                                up_id,
+                                "plus",
+                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    this.bump_interval(category, 5, cx)
+                                }),
+                            )),
                     ),
             )
-            .child(toggle_switch(enabled, color))
     }
 
     fn render_rhythm(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
-        let interval = view.settings.reminder_interval_minutes;
-
         div()
             .flex()
             .flex_col()
@@ -747,97 +814,6 @@ impl Dashboard {
                                 div()
                                     .text_size(px(11.5))
                                     .text_color(solid(MUTED))
-                                    .child("Remind me every"),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(6.))
-                                    .child(step_button(
-                                        "interval-down",
-                                        "minus",
-                                        cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                            this.bump_interval(-5, cx)
-                                        }),
-                                    ))
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .items_baseline()
-                                            .gap(px(3.))
-                                            .w(px(58.))
-                                            .justify_center()
-                                            .child(
-                                                div()
-                                                    .text_size(px(19.))
-                                                    .font_weight(FontWeight::SEMIBOLD)
-                                                    .text_color(solid(TEXT))
-                                                    .child(interval.to_string()),
-                                            )
-                                            .child(
-                                                div()
-                                                    .text_size(px(9.5))
-                                                    .text_color(solid(FAINT))
-                                                    .child("min"),
-                                            ),
-                                    )
-                                    .child(step_button(
-                                        "interval-up",
-                                        "plus",
-                                        cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                            this.bump_interval(5, cx)
-                                        }),
-                                    )),
-                            ),
-                    )
-                    .child(div().mt(px(8.)).flex().gap(px(6.)).children(
-                        [15u32, 30, 45, 60, 90].into_iter().map(|minutes| {
-                            let selected = interval == minutes;
-                            div()
-                                .id(SharedString::from(format!("preset-{minutes}")))
-                                .flex()
-                                .flex_1()
-                                .items_center()
-                                .justify_center()
-                                .h(px(24.))
-                                .rounded(px(8.))
-                                .bg(if selected {
-                                    tint(ACCENT, 0.12)
-                                } else {
-                                    tint(0xffffff, 0.025)
-                                })
-                                .border_1()
-                                .border_color(if selected {
-                                    tint(ACCENT, 0.22)
-                                } else {
-                                    hairline(0.04)
-                                })
-                                .text_size(px(9.5))
-                                .font_weight(if selected {
-                                    FontWeight::SEMIBOLD
-                                } else {
-                                    FontWeight::NORMAL
-                                })
-                                .text_color(solid(if selected { ACCENT } else { FAINT }))
-                                .cursor_pointer()
-                                .hover(|style| style.bg(tint(0xffffff, 0.06)))
-                                .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                    this.set_interval(minutes, cx)
-                                }))
-                                .child(format!("{minutes}m"))
-                        }),
-                    ))
-                    .child(div().my(px(10.)).h(px(1.)).w_full().bg(hairline(0.05)))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_size(px(11.5))
-                                    .text_color(solid(MUTED))
                                     .child("Snooze for"),
                             )
                             .child(div().flex().gap(px(5.)).children(
@@ -852,13 +828,13 @@ impl Dashboard {
                                         .h(px(24.))
                                         .rounded(px(8.))
                                         .bg(if selected {
-                                            tint(0xffffff, 0.08)
+                                            tint(ACCENT, 0.16)
                                         } else {
                                             tint(0xffffff, 0.025)
                                         })
                                         .border_1()
                                         .border_color(if selected {
-                                            hairline(0.12)
+                                            tint(ACCENT, 0.3)
                                         } else {
                                             hairline(0.04)
                                         })
@@ -868,7 +844,7 @@ impl Dashboard {
                                         } else {
                                             FontWeight::NORMAL
                                         })
-                                        .text_color(solid(if selected { TEXT } else { FAINT }))
+                                        .text_color(solid(if selected { ACCENT } else { FAINT }))
                                         .cursor_pointer()
                                         .hover(|style| style.bg(tint(0xffffff, 0.06)))
                                         .on_click(cx.listener(
@@ -879,6 +855,13 @@ impl Dashboard {
                                         .child(format!("{minutes}m"))
                                 }),
                             )),
+                    )
+                    .child(
+                        div()
+                            .mt(px(6.))
+                            .text_size(px(9.))
+                            .text_color(solid(FAINT))
+                            .child("Each card has its own interval."),
                     ),
             )
     }
@@ -985,6 +968,12 @@ impl Render for Dashboard {
                     .child(self.render_categories(&view, cx))
                     .child(self.render_rhythm(&view, cx))
                     .child(div().flex_1())
+                    .child(
+                        div()
+                            .text_size(px(9.))
+                            .text_color(solid(FAINT))
+                            .child("space pause  ·  r remind now"),
+                    )
                     .child(self.render_footer(&view, cx)),
             )
     }
@@ -1059,7 +1048,7 @@ fn toggle_switch(enabled: bool, color: u32) -> impl IntoElement {
 }
 
 fn step_button(
-    id: &'static str,
+    id: SharedString,
     kind: &'static str,
     handler: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
@@ -1068,18 +1057,15 @@ fn step_button(
         .flex()
         .items_center()
         .justify_center()
-        .size(px(26.))
-        .rounded(px(8.))
-        .bg(tint(0xffffff, 0.04))
-        .border_1()
-        .border_color(hairline(0.06))
+        .size(px(20.))
+        .rounded(px(5.))
         .cursor_pointer()
         .hover(|style| style.bg(tint(0xffffff, 0.08)))
         .on_click(handler)
         .child(
             div()
-                .text_size(px(15.))
-                .line_height(px(15.))
+                .text_size(px(13.))
+                .line_height(px(13.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(solid(MUTED))
                 .child(if kind == "plus" { "+" } else { "-" }),
