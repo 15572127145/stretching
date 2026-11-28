@@ -1,0 +1,126 @@
+# Manual testing checklist
+
+Run these checks before a release. There is no automated test project; this app's important behavior is UI, OS-event, and file-system integration.
+
+## Build
+
+- [ ] `dotnet build Stretching.sln` succeeds with 0 warnings and 0 errors.
+- [ ] `dotnet build Stretching.sln -c Release` succeeds with 0 warnings and 0 errors.
+- [ ] The app starts from both Debug and Release output.
+
+## First run and settings file
+
+- [ ] With no `%LOCALAPPDATA%\Stretching\settings.json`, the app starts with a 30-minute interval and all four categories enabled.
+- [ ] No settings file is created until **Save** is clicked.
+- [ ] After saving, the JSON file exists and contains the expected interval and category values.
+- [ ] Restarting the app reloads the saved values.
+
+## Settings window
+
+- [ ] **Settings...** opens the window.
+- [ ] Opening Settings again activates the same window; no duplicate window is created.
+- [ ] **Save** applies the values and closes the window.
+- [ ] **Cancel**, **Escape**, and the window **X** close without saving.
+- [ ] Reopening after Cancel or X shows the last saved values.
+- [ ] Unchecking all categories blocks Save with a message; the window stays open.
+- [ ] Interval can be set to 1 and 240; values outside that range cannot be entered.
+- [ ] Changing only categories does not restart the current normal timer.
+- [ ] Changing the interval restarts a pending normal wait.
+- [ ] Changing the interval during a snooze preserves the snooze; the new interval applies afterward.
+- [ ] A read-only or unwritable settings location shows a save error and leaves the window open.
+
+## Settings fallback
+
+- [ ] Missing settings file: defaults are used and the app starts normally.
+- [ ] Corrupt JSON: defaults are used and the app starts normally.
+- [ ] Interval `0` or an out-of-range value: falls back to 30 minutes.
+- [ ] All categories `false`: all categories are enabled.
+- [ ] Valid values with one unknown property: the app loads the known values and ignores the rest.
+- [ ] Saving after a corrupt file replaces it with valid JSON.
+
+## Reminder popup
+
+- [ ] The popup appears after the configured interval.
+- [ ] Only categories enabled in Settings appear as checkboxes.
+- [ ] Checkboxes start unchecked on every popup.
+- [ ] Ticking is optional; **Done** works whether or not items are ticked.
+- [ ] **Done**, **Escape**, **Enter**, and **X** dismiss the popup and schedule the next normal reminder.
+- [ ] **Snooze 5 min** dismisses the popup and schedules a five-minute delay.
+- [ ] Ticks are reset on the next popup, including after Done, Snooze, Pause, lock, and sleep.
+- [ ] The popup remains topmost, bottom-right, and out of the taskbar.
+- [ ] The popup layout is readable with one, two, three, and four categories enabled.
+
+## Pause and system events
+
+- [ ] **Pause reminders** changes to **Resume reminders**, updates the tray tooltip, and hides any open popup.
+- [ ] No popup appears while paused.
+- [ ] **Resume reminders** restarts the pending delay.
+- [ ] Pause survives lock/unlock and sleep/resume.
+- [ ] Locking while the popup is open hides it; unlocking does not show a stale popup.
+- [ ] Locking while waiting starts a fresh delay after unlock.
+- [ ] Sleeping while the popup is open hides it; waking does not show a stale popup.
+- [ ] Sleeping while waiting starts a fresh delay after resume.
+- [ ] A pending snooze restarts as a full five minutes after unlock/resume.
+
+## Tray icon and tooltip
+
+- [ ] The executable icon appears in Explorer.
+- [ ] The tray icon is the custom stretching figure, not the generic system icon.
+- [ ] The icon is sharp at 100%, 125%, 150%, and 200% scaling.
+- [ ] The icon is visible on both light and dark taskbars.
+- [ ] The icon is visible in the notification-area overflow flyout.
+- [ ] The tooltip reads `Stretching - break reminders` while active.
+- [ ] The tooltip reads `Stretching - reminders paused` while paused.
+- [ ] The tooltip updates immediately after Pause/Resume.
+
+## DPI and multi-monitor
+
+- [ ] At 100%, 125%, 150%, and 200% scaling, no text, buttons, or checkboxes are clipped in Settings or the popup.
+- [ ] The popup appears on the monitor containing the mouse cursor.
+- [ ] The popup works on a monitor positioned left of or above the primary monitor (negative coordinates).
+- [ ] The Settings window appears on a usable monitor.
+- [ ] Mixed-DPI multi-monitor setups do not push the popup off-screen or leave it mis-sized.
+
+## Keyboard and accessibility
+
+- [ ] The tray icon and menu are reachable with the Windows keyboard shortcut for the notification area.
+- [ ] Tab and Shift+Tab move through Settings in a sensible order.
+- [ ] Tab and Shift+Tab move through the popup checklist and buttons in a sensible order.
+- [ ] Space toggles a focused checkbox.
+- [ ] Enter saves in Settings and dismisses the popup.
+- [ ] Escape cancels Settings and dismisses the popup.
+- [ ] Alt mnemonics activate the expected menu items, checkboxes, and buttons.
+- [ ] Focus rectangles are visible.
+- [ ] Narrator reads the interval, categories, and buttons with sensible names.
+- [ ] The UI remains usable in a Windows high-contrast theme.
+
+## Process and exit
+
+- [ ] Launching a second copy shows the “already running” message and exits.
+- [ ] **Exit** while the popup is open ends the process and leaves no tray icon.
+- [ ] **Exit** while Settings is open ends the process cleanly.
+- [ ] No `Stretching` process remains after exiting.
+
+## Resource-leak check
+
+Use a Release build and built-in Windows tools. Do not add diagnostic code to the app.
+
+- [ ] Start the Release build.
+- [ ] In Task Manager → Details, show **GDI Objects**, **USER Objects**, **Handles**, **Threads**, **Working Set**, and **CPU**.
+- [ ] Record a baseline after the app has been idle for one minute.
+- [ ] Set the interval to 1 minute and let 10–15 popups appear and be dismissed.
+- [ ] Open and close Settings about 20 times.
+- [ ] Toggle Pause/Resume about 20 times.
+- [ ] Lock/unlock and sleep/resume if practical.
+- [ ] Snooze a few times.
+- [ ] GDI objects, USER objects, and handles return near baseline and do not grow steadily.
+- [ ] Working set is stable apart from normal variation; look for a steady upward trend.
+- [ ] Optional: repeat with Sysinternals Process Explorer for more detail.
+
+A small one-time increase after the first Settings open is expected; repeated opens should not keep increasing the counts.
+
+## Documentation
+
+- [ ] README instructions match the current behavior.
+- [ ] Settings path, privacy statement, and limitations are accurate.
+- [ ] No private notes or local-only files are committed.

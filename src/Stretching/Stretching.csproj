@@ -10,6 +10,11 @@
     <AssemblyName>Stretching</AssemblyName>
     <RootNamespace>Stretching</RootNamespace>
     <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\Stretching.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\Stretching.ico" LogicalName="Stretching.AppIcon.ico" />
+  </ItemGroup>
 
 </Project>

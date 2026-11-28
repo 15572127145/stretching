@@ -31,7 +31,7 @@ internal sealed class TrayAppContext : ApplicationContext
     {
         _settings = AppSettings.Load();
 
-        _icon = (Icon)SystemIcons.Application.Clone();
+        _icon = LoadAppIcon();
 
         _reminderForm = new ReminderForm();
         _reminderForm.Dismissed += OnReminderDismissed;
@@ -41,13 +41,13 @@ internal sealed class TrayAppContext : ApplicationContext
         // marshaled to the UI thread even before the first popup is shown.
         _ = _reminderForm.Handle;
 
-        _pauseItem = new ToolStripMenuItem("Pause reminders");
+        _pauseItem = new ToolStripMenuItem("&Pause reminders");
         _pauseItem.Click += (_, _) => TogglePause();
 
-        var settingsItem = new ToolStripMenuItem("Settings...");
+        var settingsItem = new ToolStripMenuItem("&Settings...");
         settingsItem.Click += (_, _) => ShowSettings();
 
-        var exitItem = new ToolStripMenuItem("Exit");
+        var exitItem = new ToolStripMenuItem("E&xit");
         exitItem.Click += (_, _) => ExitApplication();
 
         _menu = new ContextMenuStrip();
@@ -59,7 +59,7 @@ internal sealed class TrayAppContext : ApplicationContext
         _notifyIcon = new NotifyIcon
         {
             Icon = _icon,
-            Text = "Stretching",
+            Text = "Stretching - break reminders",
             Visible = true,
             ContextMenuStrip = _menu
         };
@@ -75,6 +75,23 @@ internal sealed class TrayAppContext : ApplicationContext
 
     private int NormalReminderDelayMilliseconds =>
         _settings.ReminderIntervalMinutes * MillisecondsPerMinute;
+
+    private static Icon LoadAppIcon()
+    {
+        using Stream? stream = typeof(TrayAppContext).Assembly
+            .GetManifestResourceStream("Stretching.AppIcon.ico");
+
+        return stream is null
+            ? (Icon)SystemIcons.Application.Clone()
+            : new Icon(stream, SystemInformation.SmallIconSize);
+    }
+
+    private void UpdateTrayText()
+    {
+        _notifyIcon.Text = _isPaused
+            ? "Stretching - reminders paused"
+            : "Stretching - break reminders";
+    }
 
     private void ShowSettings()
     {
@@ -139,7 +156,8 @@ internal sealed class TrayAppContext : ApplicationContext
     private void TogglePause()
     {
         _isPaused = !_isPaused;
-        _pauseItem.Text = _isPaused ? "Resume reminders" : "Pause reminders";
+        _pauseItem.Text = _isPaused ? "&Resume reminders" : "&Pause reminders";
+        UpdateTrayText();
 
         if (_isPaused)
         {

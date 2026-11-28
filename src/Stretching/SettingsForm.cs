@@ -20,6 +20,7 @@ internal sealed class SettingsForm : Form
         ShowIcon = false;
         MinimizeBox = false;
         MaximizeBox = false;
+        AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(340, 260);
 
@@ -29,7 +30,10 @@ internal sealed class SettingsForm : Form
             Maximum = AppSettings.MaxIntervalMinutes,
             Value = AppSettings.DefaultIntervalMinutes,
             Width = 80,
-            Margin = new Padding(6, 0, 6, 0)
+            Margin = new Padding(6, 0, 6, 0),
+            TabIndex = 0,
+            AccessibleName = "Reminder interval in minutes",
+            AccessibleDescription = "How often the reminder popup appears."
         };
 
         var intervalPanel = new FlowLayoutPanel
@@ -38,7 +42,8 @@ internal sealed class SettingsForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.LeftToRight,
             WrapContents = false,
-            Margin = new Padding(0, 0, 0, 12)
+            Margin = new Padding(0, 0, 0, 12),
+            TabIndex = 0
         };
         intervalPanel.Controls.Add(new Label
         {
@@ -54,10 +59,10 @@ internal sealed class SettingsForm : Form
             Margin = new Padding(6, 6, 0, 0)
         });
 
-        _postureCheckBox = CreateCategoryCheckBox("Posture");
-        _stretchCheckBox = CreateCategoryCheckBox("Stretch");
-        _movementCheckBox = CreateCategoryCheckBox("Movement");
-        _waterCheckBox = CreateCategoryCheckBox("Water");
+        _postureCheckBox = CreateCategoryCheckBox("&Posture", 0);
+        _stretchCheckBox = CreateCategoryCheckBox("S&tretch", 1);
+        _movementCheckBox = CreateCategoryCheckBox("&Movement", 2);
+        _waterCheckBox = CreateCategoryCheckBox("&Water", 3);
 
         var categoryPanel = new FlowLayoutPanel
         {
@@ -65,7 +70,8 @@ internal sealed class SettingsForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            TabIndex = 1
         };
         categoryPanel.Controls.Add(new Label
         {
@@ -80,15 +86,17 @@ internal sealed class SettingsForm : Form
 
         var saveButton = new Button
         {
-            Text = "Save",
-            AutoSize = true
+            Text = "&Save",
+            AutoSize = true,
+            TabIndex = 0
         };
         saveButton.Click += (_, _) => SaveRequested?.Invoke(this, EventArgs.Empty);
 
         var cancelButton = new Button
         {
-            Text = "Cancel",
-            AutoSize = true
+            Text = "&Cancel",
+            AutoSize = true,
+            TabIndex = 1
         };
         cancelButton.Click += (_, _) => Hide();
 
@@ -98,7 +106,8 @@ internal sealed class SettingsForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            TabIndex = 2
         };
         buttonPanel.Controls.Add(saveButton);
         buttonPanel.Controls.Add(cancelButton);
@@ -149,13 +158,14 @@ internal sealed class SettingsForm : Form
         };
     }
 
-    private static CheckBox CreateCategoryCheckBox(string text)
+    private static CheckBox CreateCategoryCheckBox(string text, int tabIndex)
     {
         return new CheckBox
         {
             Text = text,
             AutoSize = true,
-            Margin = new Padding(0, 2, 0, 2)
+            Margin = new Padding(0, 2, 0, 2),
+            TabIndex = tabIndex
         };
     }
 

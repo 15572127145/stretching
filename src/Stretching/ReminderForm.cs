@@ -20,6 +20,7 @@ internal sealed class ReminderForm : Form
         TopMost = true;
         MinimizeBox = false;
         MaximizeBox = false;
+        AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(360, 260);
 
@@ -28,13 +29,14 @@ internal sealed class ReminderForm : Form
             Text = "Time for a quick break.\r\n\r\nTick off what you did.",
             Dock = DockStyle.Fill,
             TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 12, 16, 4)
+            Padding = new Padding(16, 12, 16, 4),
+            TabIndex = 0
         };
 
-        _postureCheckBox = CreateCategoryCheckBox("Posture");
-        _stretchCheckBox = CreateCategoryCheckBox("Stretch");
-        _movementCheckBox = CreateCategoryCheckBox("Movement");
-        _waterCheckBox = CreateCategoryCheckBox("Water");
+        _postureCheckBox = CreateCategoryCheckBox("&Posture", 0);
+        _stretchCheckBox = CreateCategoryCheckBox("S&tretch", 1);
+        _movementCheckBox = CreateCategoryCheckBox("&Movement", 2);
+        _waterCheckBox = CreateCategoryCheckBox("&Water", 3);
 
         var categoryPanel = new FlowLayoutPanel
         {
@@ -44,7 +46,8 @@ internal sealed class ReminderForm : Form
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
             Padding = new Padding(16, 0, 16, 0),
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            TabIndex = 1
         };
         categoryPanel.Controls.Add(_postureCheckBox);
         categoryPanel.Controls.Add(_stretchCheckBox);
@@ -53,15 +56,17 @@ internal sealed class ReminderForm : Form
 
         var doneButton = new Button
         {
-            Text = "Done",
-            AutoSize = true
+            Text = "&Done",
+            AutoSize = true,
+            TabIndex = 0
         };
         doneButton.Click += (_, _) => Dismiss();
 
         var snoozeButton = new Button
         {
-            Text = "Snooze 5 min",
-            AutoSize = true
+            Text = "&Snooze 5 min",
+            AutoSize = true,
+            TabIndex = 1
         };
         snoozeButton.Click += (_, _) => Snooze();
 
@@ -72,7 +77,8 @@ internal sealed class ReminderForm : Form
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
             Padding = new Padding(16, 8, 16, 16),
-            Margin = new Padding(0)
+            Margin = new Padding(0),
+            TabIndex = 2
         };
         buttonPanel.Controls.Add(doneButton);
         buttonPanel.Controls.Add(snoozeButton);
@@ -125,19 +131,20 @@ internal sealed class ReminderForm : Form
         Activate();
     }
 
-    private static CheckBox CreateCategoryCheckBox(string text)
+    private static CheckBox CreateCategoryCheckBox(string text, int tabIndex)
     {
         return new CheckBox
         {
             Text = text,
             AutoSize = true,
-            Margin = new Padding(0, 2, 0, 2)
+            Margin = new Padding(0, 2, 0, 2),
+            TabIndex = tabIndex
         };
     }
 
     private void PositionBottomRight()
     {
-        var workingArea = Screen.PrimaryScreen?.WorkingArea ?? Screen.GetWorkingArea(this);
+        Rectangle workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
         Location = new Point(
             workingArea.Right - Width - 16,
             workingArea.Bottom - Height - 16);
