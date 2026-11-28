@@ -19,8 +19,8 @@ It runs quietly in the system tray with no main window, internet connection, or 
 - Pause and resume reminders whenever you want.
 - Custom reminder messages.
 - Pauses automatically when Windows is locked or asleep.
-- No installer, .NET installation, admin rights, account, internet connection, or telemetry.
-- Only one instance runs at a time.
+- No installer, No .NET installation, No internet connection, No telemetry.
+- Lightweight (~24 MB of ram, No CPU.)
 
 ## Requirements
 
