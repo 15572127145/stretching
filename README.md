@@ -3,6 +3,8 @@
 Stretching is a small Windows tray app that reminds you to take care of yourself while you're at your desk. It gives you occasional reminders to fix your posture, stretch, get up and move, or drink some water.
 
 It runs quietly in the system tray with no main window, internet connection, or background service. Set your interval, choose which reminders you want, and leave it running.
+
+
 <img width="362" height="143" alt="image" src="https://github.com/user-attachments/assets/0debcb07-9fac-44dc-a0c5-f4adb83dc5c0" />
 
 <img width="342" height="332" alt="image" src="https://github.com/user-attachments/assets/d464027b-f6e7-4043-a95f-4c88e222fb3b" />
