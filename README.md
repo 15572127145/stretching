@@ -1,5 +1,9 @@
 Stretching is a lightweight, non-obtrusive Windows tray app that reminds you to check your posture, stretch, move, and drink water. It runs quietly in the notification area, has no main window, and makes no network requests.
 
+<img width="655" height="31" alt="image" src="https://github.com/user-attachments/assets/07ebe54a-229f-4815-91b9-1747129ca35a" />
+
+<img width="342" height="332" alt="image" src="https://github.com/user-attachments/assets/db7ce617-345b-4b42-b129-74ba723042e4" />
+
 ## Highlights
 - Four reminder categories: Posture, Stretch, Movement, Water
 - Reminder interval from 1 to 240 minutes (default 30)
