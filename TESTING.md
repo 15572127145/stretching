@@ -41,14 +41,15 @@ Run these checks before a release. There is no automated test project; this app'
 ## Reminder popup
 
 - [ ] The popup appears after the configured interval.
-- [ ] Only categories enabled in Settings appear as checkboxes.
-- [ ] Checkboxes start unchecked on every popup.
-- [ ] Ticking is optional; **Done** works whether or not items are ticked.
+- [ ] The popup shows a bold category heading and one message.
+- [ ] The message belongs to the category shown in the heading.
+- [ ] With one category enabled, only that category's messages appear.
+- [ ] With multiple categories enabled, the same category is not shown twice in a row.
+- [ ] The same message is not shown twice in a row when its category has more than one message.
+- [ ] Long messages wrap and the popup height adjusts without clipping.
 - [ ] **Done**, **Escape**, **Enter**, and **X** dismiss the popup and schedule the next normal reminder.
 - [ ] **Snooze 5 min** dismisses the popup and schedules a five-minute delay.
-- [ ] Ticks are reset on the next popup, including after Done, Snooze, Pause, lock, and sleep.
 - [ ] The popup remains topmost, bottom-right, and out of the taskbar.
-- [ ] The popup layout is readable with one, two, three, and four categories enabled.
 
 ## Pause and system events
 
@@ -75,7 +76,7 @@ Run these checks before a release. There is no automated test project; this app'
 
 ## DPI and multi-monitor
 
-- [ ] At 100%, 125%, 150%, and 200% scaling, no text, buttons, or checkboxes are clipped in Settings or the popup.
+- [ ] At 100%, 125%, 150%, and 200% scaling, no text, buttons, headings, or messages are clipped in Settings or the popup.
 - [ ] The popup appears on the monitor containing the mouse cursor.
 - [ ] The popup works on a monitor positioned left of or above the primary monitor (negative coordinates).
 - [ ] The Settings window appears on a usable monitor.
@@ -85,13 +86,13 @@ Run these checks before a release. There is no automated test project; this app'
 
 - [ ] The tray icon and menu are reachable with the Windows keyboard shortcut for the notification area.
 - [ ] Tab and Shift+Tab move through Settings in a sensible order.
-- [ ] Tab and Shift+Tab move through the popup checklist and buttons in a sensible order.
-- [ ] Space toggles a focused checkbox.
+- [ ] Tab and Shift+Tab move through the popup buttons in a sensible order.
+- [ ] Space toggles a focused checkbox in Settings.
 - [ ] Enter saves in Settings and dismisses the popup.
 - [ ] Escape cancels Settings and dismisses the popup.
-- [ ] Alt mnemonics activate the expected menu items, checkboxes, and buttons.
+- [ ] Alt mnemonics activate the expected menu items, Settings checkboxes, and buttons.
 - [ ] Focus rectangles are visible.
-- [ ] Narrator reads the interval, categories, and buttons with sensible names.
+- [ ] Narrator reads the interval, Settings categories, the popup heading and message, and the buttons with sensible names.
 - [ ] The UI remains usable in a Windows high-contrast theme.
 
 ## Process and exit

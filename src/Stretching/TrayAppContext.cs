@@ -25,6 +25,8 @@ internal sealed class TrayAppContext : ApplicationContext
     private volatile bool _isLocked;
     private int _nextReminderDelayMilliseconds;
     private bool _isSnoozePending;
+    private ReminderCategory? _previousCategory;
+    private string? _previousMessage;
     private volatile bool _disposed;
 
     public TrayAppContext()
@@ -200,7 +202,91 @@ internal sealed class TrayAppContext : ApplicationContext
 
         _nextReminderDelayMilliseconds = NormalReminderDelayMilliseconds;
         _isSnoozePending = false;
-        _reminderForm.ShowReminder(_settings);
+        ShowNextReminder();
+    }
+
+    private void ShowNextReminder()
+    {
+        List<ReminderCategory> enabledCategories = GetEnabledCategories();
+
+        if (enabledCategories.Count == 0)
+        {
+            _previousCategory = null;
+            _previousMessage = null;
+            _reminderForm.ShowReminder(ReminderMessages.FallbackCategoryName, ReminderMessages.FallbackMessage);
+            return;
+        }
+
+        ReminderCategory category;
+
+        if (enabledCategories.Count == 1)
+        {
+            category = enabledCategories[0];
+        }
+        else
+        {
+            var categoryCandidates = new List<ReminderCategory>(enabledCategories);
+            if (_previousCategory is ReminderCategory previousCategory)
+            {
+                categoryCandidates.Remove(previousCategory);
+            }
+
+            category = categoryCandidates[Random.Shared.Next(categoryCandidates.Count)];
+        }
+
+        string[] messages = ReminderMessages.GetMessages(category);
+        string message;
+
+        if (messages.Length == 0)
+        {
+            message = ReminderMessages.FallbackMessage;
+        }
+        else
+        {
+            var messageCandidates = new List<string>(messages);
+            if (messageCandidates.Count > 1 && _previousMessage is not null)
+            {
+                messageCandidates.Remove(_previousMessage);
+            }
+
+            message = messageCandidates[Random.Shared.Next(messageCandidates.Count)];
+        }
+
+        if (string.IsNullOrEmpty(message))
+        {
+            message = ReminderMessages.FallbackMessage;
+        }
+
+        _previousCategory = category;
+        _previousMessage = message;
+        _reminderForm.ShowReminder(ReminderMessages.GetCategoryName(category), message);
+    }
+
+    private List<ReminderCategory> GetEnabledCategories()
+    {
+        var categories = new List<ReminderCategory>(4);
+
+        if (_settings.PostureEnabled)
+        {
+            categories.Add(ReminderCategory.Posture);
+        }
+
+        if (_settings.StretchEnabled)
+        {
+            categories.Add(ReminderCategory.Stretch);
+        }
+
+        if (_settings.MovementEnabled)
+        {
+            categories.Add(ReminderCategory.Movement);
+        }
+
+        if (_settings.WaterEnabled)
+        {
+            categories.Add(ReminderCategory.Water);
+        }
+
+        return categories;
     }
 
     private void OnReminderDismissed(object? sender, EventArgs e)

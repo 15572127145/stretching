@@ -5,10 +5,10 @@ namespace Stretching;
 
 internal sealed class ReminderForm : Form
 {
-    private readonly CheckBox _postureCheckBox;
-    private readonly CheckBox _stretchCheckBox;
-    private readonly CheckBox _movementCheckBox;
-    private readonly CheckBox _waterCheckBox;
+    private readonly Font _categoryFont;
+    private readonly Label _categoryLabel;
+    private readonly Label _messageLabel;
+    private readonly TableLayoutPanel _layout;
 
     public ReminderForm()
     {
@@ -22,37 +22,26 @@ internal sealed class ReminderForm : Form
         MaximizeBox = false;
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(360, 260);
+        ClientSize = new Size(360, 180);
 
-        var messageLabel = new Label
-        {
-            Text = "Time for a quick break.\r\n\r\nTick off what you did.",
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Padding = new Padding(16, 12, 16, 4),
-            TabIndex = 0
-        };
+        _categoryFont = new Font(Font, FontStyle.Bold);
 
-        _postureCheckBox = CreateCategoryCheckBox("&Posture", 0);
-        _stretchCheckBox = CreateCategoryCheckBox("S&tretch", 1);
-        _movementCheckBox = CreateCategoryCheckBox("&Movement", 2);
-        _waterCheckBox = CreateCategoryCheckBox("&Water", 3);
-
-        var categoryPanel = new FlowLayoutPanel
+        _categoryLabel = new Label
         {
             AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.TopDown,
-            WrapContents = false,
-            Padding = new Padding(16, 0, 16, 0),
-            Margin = new Padding(0),
-            TabIndex = 1
+            Font = _categoryFont,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0, 0, 0, 6),
+            UseMnemonic = false
         };
-        categoryPanel.Controls.Add(_postureCheckBox);
-        categoryPanel.Controls.Add(_stretchCheckBox);
-        categoryPanel.Controls.Add(_movementCheckBox);
-        categoryPanel.Controls.Add(_waterCheckBox);
+
+        _messageLabel = new Label
+        {
+            AutoSize = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0),
+            UseMnemonic = false
+        };
 
         var doneButton = new Button
         {
@@ -76,28 +65,27 @@ internal sealed class ReminderForm : Form
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(16, 8, 16, 16),
-            Margin = new Padding(0),
-            TabIndex = 2
+            Margin = new Padding(0, 12, 0, 0)
         };
         buttonPanel.Controls.Add(doneButton);
         buttonPanel.Controls.Add(snoozeButton);
 
-        var layout = new TableLayoutPanel
+        _layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 3
+            RowCount = 3,
+            Padding = new Padding(16)
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(messageLabel, 0, 0);
-        layout.Controls.Add(categoryPanel, 0, 1);
-        layout.Controls.Add(buttonPanel, 0, 2);
+        _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _layout.Controls.Add(_categoryLabel, 0, 0);
+        _layout.Controls.Add(_messageLabel, 0, 1);
+        _layout.Controls.Add(buttonPanel, 0, 2);
 
-        Controls.Add(layout);
+        Controls.Add(_layout);
 
         AcceptButton = doneButton;
         KeyPreview = true;
@@ -114,40 +102,32 @@ internal sealed class ReminderForm : Form
     public event EventHandler? Dismissed;
     public event EventHandler? SnoozeRequested;
 
-    public void ShowReminder(AppSettings settings)
+    public void ShowReminder(string categoryName, string message)
     {
-        _postureCheckBox.Visible = settings.PostureEnabled;
-        _stretchCheckBox.Visible = settings.StretchEnabled;
-        _movementCheckBox.Visible = settings.MovementEnabled;
-        _waterCheckBox.Visible = settings.WaterEnabled;
+        _categoryLabel.Text = categoryName;
+        _messageLabel.MaximumSize = new Size(GetContentWidth(), 0);
+        _messageLabel.Text = message;
 
-        _postureCheckBox.Checked = false;
-        _stretchCheckBox.Checked = false;
-        _movementCheckBox.Checked = false;
-        _waterCheckBox.Checked = false;
+        _layout.PerformLayout();
+        int height = _layout.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
+        ClientSize = new Size(ClientSize.Width, Math.Max(1, height));
 
         PositionBottomRight();
         Show();
         Activate();
     }
 
-    private static CheckBox CreateCategoryCheckBox(string text, int tabIndex)
+    private int GetContentWidth()
     {
-        return new CheckBox
-        {
-            Text = text,
-            AutoSize = true,
-            Margin = new Padding(0, 2, 0, 2),
-            TabIndex = tabIndex
-        };
+        return Math.Max(1, ClientSize.Width - _layout.Padding.Horizontal);
     }
 
     private void PositionBottomRight()
     {
         Rectangle workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
-        Location = new Point(
-            workingArea.Right - Width - 16,
-            workingArea.Bottom - Height - 16);
+        int x = workingArea.Right - Width - 16;
+        int y = Math.Max(workingArea.Top + 16, workingArea.Bottom - Height - 16);
+        Location = new Point(x, y);
     }
 
     private void Dismiss()
@@ -178,6 +158,16 @@ internal sealed class ReminderForm : Form
         {
             e.Cancel = true;
             Dismiss();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        if (disposing)
+        {
+            _categoryFont.Dispose();
         }
     }
 }
