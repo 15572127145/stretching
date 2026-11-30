@@ -72,11 +72,30 @@ jobs:
           path: egui/target/release/stretching-egui.exe
           if-no-files-found: error
 
+  windows-gpui:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            gpui -> target
+      - name: build gpui frontend
+        working-directory: gpui
+        run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stretching-gpui-windows-x86_64
+          path: gpui/target/release/stretching.exe
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs:
       - linux
       - windows
+      - windows-gpui
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -89,6 +108,7 @@ jobs:
           mv dist/stretching release/stretching-gpui-linux-x86_64
           mv dist/stretching-egui release/stretching-egui-linux-x86_64
           mv dist/stretching-egui.exe release/stretching-egui-windows-x86_64.exe
+          mv dist/stretching.exe release/stretching-gpui-windows-x86_64.exe
           ls -lh release
       - uses: softprops/action-gh-release@v2
         with:

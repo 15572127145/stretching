@@ -1,14 +1,11 @@
 use gpui::{Hsla, rgb};
 
-pub const BG_TOP: u32 = 0x0c1618;
-pub const BG_BOTTOM: u32 = 0x080b0e;
-pub const SURFACE: u32 = 0x111920;
-pub const TEXT: u32 = 0xeaf1f5;
-pub const MUTED: u32 = 0x93a2b0;
-pub const FAINT: u32 = 0x64717d;
+pub const BG: u32 = 0x000000;
+pub const TEXT: u32 = 0xe8e8e8;
+pub const MUTED: u32 = 0x8a8a8a;
+pub const FAINT: u32 = 0x555555;
+pub const BORDER: u32 = 0x1e1e1e;
 pub const ACCENT: u32 = 0x8fe3bc;
-pub const ACCENT_DEEP: u32 = 0x53b898;
-pub const ON_ACCENT: u32 = 0x0a1712;
 pub const WARNING: u32 = 0xf4c07f;
 
 pub fn solid(hex: u32) -> Hsla {
@@ -19,8 +16,4 @@ pub fn tint(hex: u32, alpha: f32) -> Hsla {
     let mut color = Hsla::from(rgb(hex));
     color.a = alpha;
     color
-}
-
-pub fn hairline(alpha: f32) -> Hsla {
-    tint(0xffffff, alpha)
 }

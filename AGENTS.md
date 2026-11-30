@@ -2,7 +2,7 @@
 
 Two independent Cargo projects:
 
-- `gpui/` — the GPUI frontend. Linux/Windows desktop, no tray.
+- `gpui/` — the minimal black GPUI frontend. Linux/Windows desktop, no tray.
 - `egui/` — the minimal black egui + wgpu frontend. Has the tray icon and
   close-to-tray on Windows/macOS. This is the Windows build target.
 
@@ -27,8 +27,8 @@ Release flow:
 
 CI gotchas:
 
-- Windows builds only `egui/`; the GPUI Windows target is not part of the
-  release workflow.
+- Windows builds both `egui/` and `gpui/`. The GPUI Windows job uses the MSVC
+  toolchain; keep it in the release workflow.
 - Linux needs the Vulkan dev/runtime packages and the xkbcommon/Wayland/X11
   development packages.
 - `egui/` needs wgpu's Vulkan backend on Linux. It is enabled by the direct

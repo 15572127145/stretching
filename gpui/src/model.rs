@@ -45,24 +45,6 @@ impl Category {
         }
     }
 
-    pub fn subtitle(self) -> &'static str {
-        match self {
-            Category::Posture => "sit a little taller",
-            Category::Stretch => "loosen up",
-            Category::Movement => "stand and wander",
-            Category::Water => "take a sip",
-        }
-    }
-
-    pub fn icon(self) -> &'static str {
-        match self {
-            Category::Posture => "icons/user.svg",
-            Category::Stretch => "icons/maximize-2.svg",
-            Category::Movement => "icons/wind.svg",
-            Category::Water => "icons/droplet.svg",
-        }
-    }
-
     pub fn color(self) -> u32 {
         match self {
             Category::Posture => 0x9aa8ff,

@@ -7,6 +7,10 @@ This is a Rust port of [loving5/stretching](https://github.com/loving5/stretchin
 the original Windows tray app. The reminder categories, message library, settings
 schema and snooze rules are kept compatible.
 
+This frontend is the minimal black version: a 400 × 440 window, one accent color,
+thin separators, no cards or gradients. It has no tray icon; GPUI has no tray API.
+The egui frontend is the one with the tray.
+
 ![dashboard](docs/dashboard.png)
 
 ![reminder](docs/reminder.png)
@@ -16,7 +20,7 @@ schema and snooze rules are kept compatible.
 - Four reminder categories: **Posture**, **Stretch**, **Movement**, **Water**
 - A quiet dashboard with a live countdown instead of a tray menu
 - A separate interval for each category, 1 to 240 minutes, changed in
-  5-minute steps right on its card
+  5-minute steps right on its row
 - Snooze for 5, 10, 15 or 20 minutes
 - Pause and resume with one click (or `space`)
 - Random messages that avoid repeating the previous one
@@ -63,10 +67,8 @@ A debug build works too:
 cargo run
 ```
 
-The bundled [Inter](https://rsms.me/inter/) and
-[Instrument Serif](https://github.com/Instrument/instrument-serif) fonts are
-included under the SIL Open Font License. The line icons are from
-[Feather](https://feathericons.com) (MIT).
+The bundled [Inter](https://rsms.me/inter/) font is included under the SIL Open
+Font License. The line icons are from [Feather](https://feathericons.com) (MIT).
 
 ### xattr patch
 
@@ -142,6 +144,8 @@ every category is empty:
 
 - GPUI has no tray-icon API, so this frontend has no notification-area icon and
   closing the dashboard quits. The egui frontend has the tray icon.
+- The layout is the compact black one shared with the egui frontend, without a
+  tray and without the colored card treatment.
 - Single-instance startup exits quietly instead of showing a second-window
   warning.
 - Lock-screen awareness is not implemented cross-platform. Suspended sessions

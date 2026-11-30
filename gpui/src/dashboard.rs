@@ -2,8 +2,8 @@ use std::time::{Duration, SystemTime};
 
 use gpui::{
     ClickEvent, Context, Entity, FocusHandle, FontWeight, KeyDownEvent, MouseButton, Render,
-    SharedString, Subscription, Window, WindowKind, WindowOptions, div, linear_color_stop,
-    linear_gradient, point, prelude::*, px, relative, size, svg,
+    SharedString, Subscription, Window, WindowKind, WindowOptions, div, point, prelude::*, px,
+    relative, size, svg,
 };
 
 use crate::model::{
@@ -11,13 +11,10 @@ use crate::model::{
     Settings,
 };
 use crate::reminder::ReminderView;
-use crate::theme::{
-    ACCENT, ACCENT_DEEP, BG_BOTTOM, BG_TOP, FAINT, MUTED, ON_ACCENT, SURFACE, TEXT, WARNING,
-    hairline, solid, tint,
-};
+use crate::theme::{ACCENT, BG, BORDER, FAINT, MUTED, TEXT, WARNING, solid, tint};
 
-const WINDOW_WIDTH: f32 = 440.;
-const WINDOW_HEIGHT: f32 = 720.;
+const WINDOW_WIDTH: f32 = 400.;
+const WINDOW_HEIGHT: f32 = 440.;
 
 pub struct Dashboard {
     state: Entity<AppState>,
@@ -223,8 +220,8 @@ impl Dashboard {
             .primary_display()
             .map(|display| display.bounds())
             .unwrap_or_else(|| gpui::Bounds::new(point(px(0.), px(0.)), size(px(1440.), px(900.))));
-        let popup_width = 420.0;
-        let popup_height = 232.0;
+        let popup_width = 360.0;
+        let popup_height = 190.0;
         let margin = 24.0;
         let x = f32::from(display_bounds.origin.x) + f32::from(display_bounds.size.width)
             - popup_width
@@ -348,78 +345,34 @@ impl Dashboard {
 
     fn render_header(&self, view: &Snapshot) -> impl IntoElement {
         let (status_text, status_color) = if view.paused {
-            ("Paused", WARNING)
+            ("paused", WARNING)
         } else if view.popup_open {
-            ("Reminding", ACCENT)
+            ("reminding", ACCENT)
         } else {
-            ("Active", ACCENT)
+            ("active", ACCENT)
         };
 
         div()
             .flex()
             .items_center()
             .justify_between()
-            .h(px(42.))
+            .h(px(16.))
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(12.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(36.))
-                            .rounded(px(12.))
-                            .bg(linear_gradient(
-                                145.,
-                                linear_color_stop(solid(0xb2f2d4), 0.),
-                                linear_color_stop(solid(ACCENT_DEEP), 1.),
-                            ))
-                            .child(
-                                svg()
-                                    .path("icons/feather.svg")
-                                    .size(px(19.))
-                                    .text_color(solid(0x0a1a14)),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(1.))
-                            .child(
-                                div()
-                                    .font_family("Instrument Serif")
-                                    .text_size(px(25.))
-                                    .line_height(px(25.))
-                                    .text_color(solid(TEXT))
-                                    .child("Stretching"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(10.))
-                                    .text_color(solid(FAINT))
-                                    .child("small pauses, often"),
-                            ),
-                    ),
+                    .text_size(px(13.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(solid(TEXT))
+                    .child("stretching"),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(px(7.))
-                    .px(px(10.))
-                    .h(px(26.))
-                    .rounded_full()
-                    .bg(tint(status_color, 0.09))
-                    .border_1()
-                    .border_color(tint(status_color, 0.16))
-                    .child(div().size(px(6.)).rounded_full().bg(solid(status_color)))
+                    .gap(px(4.))
+                    .child(div().size(px(5.)).rounded_full().bg(solid(status_color)))
                     .child(
                         div()
-                            .text_size(px(10.5))
+                            .text_size(px(9.5))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(solid(status_color))
                             .child(status_text),
@@ -427,442 +380,231 @@ impl Dashboard {
             )
     }
 
-    fn render_hero(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
-        let category = view.next_category;
+    fn render_countdown(&self, view: &Snapshot) -> impl IntoElement {
         let countdown = if view.paused {
-            "Paused".to_string()
+            "paused".to_string()
         } else if view.popup_open {
-            "On screen".to_string()
+            "on screen".to_string()
         } else {
             view.remaining
                 .map(countdown_text)
                 .unwrap_or_else(|| "--:--".to_string())
         };
-        let caption = if view.paused {
-            "No nudges until you resume".to_string()
-        } else if view.popup_open {
-            "Waiting for you to dismiss it".to_string()
-        } else if view.available == 0 {
-            "Add messages to messages.json".to_string()
-        } else if view.next_snoozed {
-            format!(
-                "snoozed {} min  ·  then every {} min",
-                view.settings.snooze_minutes,
-                view.settings.interval(view.next_category)
-            )
-        } else {
-            format!(
-                "every {} min  ·  snooze {} min",
-                view.settings.interval(view.next_category),
-                view.settings.snooze_minutes
-            )
-        };
 
+        div().h(px(52.)).flex().items_center().child(
+            div()
+                .text_size(px(44.))
+                .line_height(px(52.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(solid(if view.paused { MUTED } else { TEXT }))
+                .child(countdown),
+        )
+    }
+
+    fn render_progress(&self, view: &Snapshot) -> impl IntoElement {
         let progress = if view.paused {
             0.0
         } else if view.popup_open {
             1.0
         } else {
-            view.progress.clamp(0.02, 1.0)
+            view.progress.clamp(0.0, 1.0)
+        };
+        div().h(px(2.)).w_full().bg(solid(BORDER)).child(
+            div()
+                .h_full()
+                .w(relative(progress.max(0.001)))
+                .bg(solid(ACCENT)),
+        )
+    }
+
+    fn render_caption(&self, view: &Snapshot) -> impl IntoElement {
+        let caption = if view.paused {
+            "no nudges until you resume".to_string()
+        } else if view.popup_open {
+            "waiting for you to dismiss it".to_string()
+        } else if view.available == 0 {
+            "add messages to messages.json".to_string()
+        } else if view.next_snoozed {
+            format!(
+                "snoozed {}m  ·  then every {}m",
+                view.settings.snooze_minutes,
+                view.settings.interval(view.next_category)
+            )
+        } else {
+            format!(
+                "next {}  ·  every {}m",
+                view.next_category.name().to_lowercase(),
+                view.settings.interval(view.next_category)
+            )
         };
 
+        div()
+            .h(px(20.))
+            .flex()
+            .items_center()
+            .text_size(px(9.5))
+            .text_color(solid(MUTED))
+            .child(caption)
+    }
+
+    fn render_actions(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
+        let enabled = !view.popup_open;
         let pause_label = if view.paused { "Resume" } else { "Pause" };
         let pause_icon = if view.paused {
             "icons/play.svg"
         } else {
             "icons/pause.svg"
         };
-        let actions_enabled = !view.popup_open;
 
         div()
             .flex()
-            .flex_col()
-            .p(px(20.))
-            .rounded(px(24.))
-            .bg(linear_gradient(
-                160.,
-                linear_color_stop(solid(0x15232a), 0.),
-                linear_color_stop(solid(SURFACE), 1.),
+            .gap(px(8.))
+            .h(px(32.))
+            .mt(px(8.))
+            .child(minimal_button(
+                "toggle-pause",
+                pause_label,
+                pause_icon,
+                true,
+                enabled,
+                cx.listener(|this, _: &ClickEvent, _window, cx| this.toggle_pause(cx)),
             ))
-            .border_1()
-            .border_color(hairline(0.07))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div()
-                            .text_size(px(10.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(solid(FAINT))
-                            .child(if view.paused { "ON HOLD" } else { "NEXT PAUSE" }),
-                    )
-                    .child(category_chip(category, view.available > 0)),
-            )
-            .child(
-                div()
-                    .mt(px(6.))
-                    .text_size(px(58.))
-                    .line_height(px(64.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(solid(if view.paused { MUTED } else { TEXT }))
-                    .child(countdown),
-            )
-            .child(
-                div()
-                    .mt(px(8.))
-                    .h(px(6.))
-                    .w_full()
-                    .rounded_full()
-                    .bg(hairline(0.07))
-                    .overflow_hidden()
-                    .child(div().h_full().w(relative(progress)).rounded_full().bg(
-                        linear_gradient(
-                            90.,
-                            linear_color_stop(solid(ACCENT_DEEP), 0.),
-                            linear_color_stop(solid(ACCENT), 1.),
-                        ),
-                    )),
-            )
-            .child(
-                div()
-                    .mt(px(10.))
-                    .text_size(px(11.5))
-                    .text_color(solid(FAINT))
-                    .child(caption),
-            )
-            .child(
-                div()
-                    .mt(px(16.))
-                    .flex()
-                    .gap(px(8.))
-                    .child(
-                        div()
-                            .id("pause-button")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(7.))
-                            .h(px(42.))
-                            .flex_1()
-                            .rounded(px(13.))
-                            .bg(if actions_enabled {
-                                solid(ACCENT)
-                            } else {
-                                tint(ACCENT, 0.3)
-                            })
-                            .text_color(solid(ON_ACCENT))
-                            .text_size(px(12.5))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .cursor_pointer()
-                            .when(actions_enabled, |this| {
-                                this.hover(|style| style.bg(solid(0xa8f2d0)))
-                                    .active(|style| {
-                                        style.bg(solid(ACCENT_DEEP)).text_color(solid(0xdff9ec))
-                                    })
-                            })
-                            .when(actions_enabled, |this| {
-                                this.on_click(cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                    this.toggle_pause(cx)
-                                }))
-                            })
-                            .child(
-                                svg()
-                                    .path(pause_icon)
-                                    .size(px(14.))
-                                    .text_color(solid(ON_ACCENT)),
-                            )
-                            .child(pause_label),
-                    )
-                    .child(
-                        div()
-                            .id("remind-button")
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .gap(px(7.))
-                            .h(px(42.))
-                            .px(px(16.))
-                            .rounded(px(13.))
-                            .bg(tint(0xffffff, 0.045))
-                            .border_1()
-                            .border_color(hairline(0.08))
-                            .text_size(px(12.5))
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(solid(if actions_enabled { TEXT } else { FAINT }))
-                            .cursor_pointer()
-                            .when(actions_enabled, |this| {
-                                this.hover(|style| style.bg(tint(0xffffff, 0.08))).on_click(
-                                    cx.listener(|this, _: &ClickEvent, _window, cx| {
-                                        this.remind_now(cx)
-                                    }),
-                                )
-                            })
-                            .child(
-                                svg()
-                                    .path("icons/zap.svg")
-                                    .size(px(14.))
-                                    .text_color(solid(if actions_enabled { MUTED } else { FAINT })),
-                            )
-                            .child("Now"),
-                    ),
-            )
-    }
-
-    fn render_section_label(label: &'static str) -> impl IntoElement {
-        div()
-            .text_size(px(10.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(solid(FAINT))
-            .child(label)
+            .child(minimal_button(
+                "remind-now",
+                "Now",
+                "icons/zap.svg",
+                false,
+                enabled,
+                cx.listener(|this, _: &ClickEvent, _window, cx| this.remind_now(cx)),
+            ))
     }
 
     fn render_categories(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut rows = Vec::new();
-        for pair in Category::ALL.chunks(2) {
-            let mut row = div().flex().gap(px(10.));
-            for category in pair {
-                row = row.child(self.render_category_card(*category, view, cx));
-            }
-            rows.push(row);
+        let mut list = div().flex().flex_col().mt(px(12.));
+        for category in Category::ALL {
+            list = list.child(self.render_category_row(category, view, cx));
         }
-
-        div()
-            .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(Self::render_section_label("REMIND ME ABOUT"))
-            .child(div().flex().flex_col().gap(px(10.)).children(rows))
+        list
     }
 
-    fn render_category_card(
+    fn render_category_row(
         &self,
         category: Category,
         view: &Snapshot,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let enabled = view.settings.enabled(category);
-        let color = category.color();
         let interval = view.settings.interval(category);
-        let empty = self.state.read(cx).messages.get(category).is_empty();
-        let card_id = SharedString::from(format!("category-{}", category.key()));
-        let down_id = SharedString::from(format!("interval-down-{}", category.key()));
-        let up_id = SharedString::from(format!("interval-up-{}", category.key()));
+        let color = category.color();
+        let name_id = SharedString::from(format!("cat-name-{}", category.key()));
+        let toggle_id = SharedString::from(format!("cat-toggle-{}", category.key()));
+        let down_id = SharedString::from(format!("cat-down-{}", category.key()));
+        let up_id = SharedString::from(format!("cat-up-{}", category.key()));
 
         div()
             .flex()
-            .flex_col()
-            .h(px(84.))
-            .flex_1()
-            .p(px(12.))
-            .gap(px(8.))
-            .rounded(px(16.))
-            .bg(if enabled {
-                tint(color, 0.05)
-            } else {
-                tint(0xffffff, 0.02)
-            })
-            .border_1()
-            .border_color(if enabled {
-                tint(color, 0.12)
-            } else {
-                hairline(0.04)
-            })
-            .when(enabled, |this| {
-                this.hover(|style| style.bg(tint(color, 0.08)))
-            })
-            .when(!enabled, |this| {
-                this.hover(|style| style.bg(tint(0xffffff, 0.04)))
-            })
+            .items_center()
+            .h(px(38.))
+            .w_full()
+            .border_b_1()
+            .border_color(solid(BORDER))
             .child(
                 div()
-                    .id(card_id)
+                    .id(name_id)
                     .flex()
                     .items_center()
-                    .gap(px(10.))
-                    .h(px(30.))
-                    .w_full()
+                    .gap(px(5.))
+                    .pl(px(4.))
+                    .h_full()
+                    .flex_1()
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
                         this.toggle_category(category, cx)
                     }))
+                    .child(div().size(px(6.)).rounded_full().bg(solid(if enabled {
+                        color
+                    } else {
+                        FAINT
+                    })))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .size(px(30.))
-                            .rounded(px(10.))
-                            .bg(if enabled {
-                                tint(color, 0.12)
-                            } else {
-                                tint(0xffffff, 0.04)
-                            })
-                            .child(
-                                svg()
-                                    .path(category.icon())
-                                    .size(px(15.))
-                                    .text_color(solid(if enabled { color } else { FAINT })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .gap(px(1.))
-                            .child(
-                                div()
-                                    .text_size(px(12.5))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(solid(if enabled { TEXT } else { MUTED }))
-                                    .child(category.name()),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(9.5))
-                                    .text_color(if enabled {
-                                        solid(FAINT)
-                                    } else {
-                                        tint(FAINT, 0.7)
-                                    })
-                                    .child(if empty && enabled {
-                                        "no messages yet"
-                                    } else {
-                                        category.subtitle()
-                                    }),
-                            ),
-                    )
-                    .child(toggle_switch(enabled, color)),
+                            .text_size(px(11.))
+                            .text_color(solid(if enabled { TEXT } else { MUTED }))
+                            .child(category.name()),
+                    ),
             )
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .justify_between()
-                    .h(px(22.))
-                    .px(px(8.))
-                    .rounded(px(7.))
-                    .bg(tint(0xffffff, 0.035))
-                    .border_1()
-                    .border_color(hairline(0.05))
+                    .gap(px(4.))
+                    .h_full()
+                    .child(mini_step(
+                        down_id,
+                        "-",
+                        cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                            this.bump_interval(category, -5, cx)
+                        }),
+                    ))
                     .child(
                         div()
+                            .w(px(30.))
                             .flex()
-                            .items_baseline()
-                            .gap(px(4.))
-                            .child(
-                                div()
-                                    .text_size(px(9.))
-                                    .text_color(solid(FAINT))
-                                    .child("every"),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(10.5))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(solid(if enabled { TEXT } else { MUTED }))
-                                    .child(format!("{interval}m")),
-                            ),
+                            .justify_center()
+                            .text_size(px(9.5))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(solid(if enabled { MUTED } else { FAINT }))
+                            .child(format!("{interval}m")),
                     )
+                    .child(mini_step(
+                        up_id,
+                        "+",
+                        cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                            this.bump_interval(category, 5, cx)
+                        }),
+                    ))
+                    .child(div().w(px(8.)))
                     .child(
                         div()
-                            .flex()
-                            .items_center()
-                            .gap(px(2.))
-                            .child(step_button(
-                                down_id,
-                                "minus",
-                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                    this.bump_interval(category, -5, cx)
-                                }),
-                            ))
-                            .child(step_button(
-                                up_id,
-                                "plus",
-                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
-                                    this.bump_interval(category, 5, cx)
-                                }),
-                            )),
+                            .id(toggle_id)
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                this.toggle_category(category, cx)
+                            }))
+                            .child(minimal_toggle(enabled)),
                     ),
             )
     }
 
-    fn render_rhythm(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_snooze(&self, view: &Snapshot, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .flex()
-            .flex_col()
-            .gap(px(8.))
-            .child(Self::render_section_label("RHYTHM"))
+            .items_center()
+            .justify_between()
+            .h(px(34.))
+            .mt(px(12.))
             .child(
                 div()
-                    .flex()
-                    .flex_col()
-                    .px(px(14.))
-                    .py(px(12.))
-                    .rounded(px(16.))
-                    .bg(tint(0xffffff, 0.025))
-                    .border_1()
-                    .border_color(hairline(0.05))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .child(
-                                div()
-                                    .text_size(px(11.5))
-                                    .text_color(solid(MUTED))
-                                    .child("Snooze for"),
-                            )
-                            .child(div().flex().gap(px(5.)).children(
-                                ALLOWED_SNOOZE_MINUTES.iter().map(|minutes| {
-                                    let selected = view.settings.snooze_minutes == *minutes;
-                                    div()
-                                        .id(SharedString::from(format!("snooze-{minutes}")))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .w(px(34.))
-                                        .h(px(24.))
-                                        .rounded(px(8.))
-                                        .bg(if selected {
-                                            tint(ACCENT, 0.16)
-                                        } else {
-                                            tint(0xffffff, 0.025)
-                                        })
-                                        .border_1()
-                                        .border_color(if selected {
-                                            tint(ACCENT, 0.3)
-                                        } else {
-                                            hairline(0.04)
-                                        })
-                                        .text_size(px(9.5))
-                                        .font_weight(if selected {
-                                            FontWeight::SEMIBOLD
-                                        } else {
-                                            FontWeight::NORMAL
-                                        })
-                                        .text_color(solid(if selected { ACCENT } else { FAINT }))
-                                        .cursor_pointer()
-                                        .hover(|style| style.bg(tint(0xffffff, 0.06)))
-                                        .on_click(cx.listener(
-                                            move |this, _: &ClickEvent, _window, cx| {
-                                                this.set_snooze(*minutes, cx)
-                                            },
-                                        ))
-                                        .child(format!("{minutes}m"))
+                    .text_size(px(9.5))
+                    .text_color(solid(MUTED))
+                    .child("snooze"),
+            )
+            .child(
+                div().flex().gap(px(4.)).children(
+                    ALLOWED_SNOOZE_MINUTES
+                        .iter()
+                        .map(|minutes| {
+                            snooze_chip(
+                                SharedString::from(format!("snooze-{minutes}")),
+                                format!("{minutes}m"),
+                                view.settings.snooze_minutes == *minutes,
+                                cx.listener(move |this, _: &ClickEvent, _window, cx| {
+                                    this.set_snooze(*minutes, cx)
                                 }),
-                            )),
-                    )
-                    .child(
-                        div()
-                            .mt(px(6.))
-                            .text_size(px(9.))
-                            .text_color(solid(FAINT))
-                            .child("Each card has its own interval."),
-                    ),
+                            )
+                        })
+                        .collect::<Vec<_>>(),
+                ),
             )
     }
 
@@ -875,57 +617,44 @@ impl Dashboard {
         {
             WARNING
         } else {
-            MUTED
+            FAINT
         };
+        let label = view
+            .note
+            .clone()
+            .unwrap_or_else(|| "local only".to_string());
 
         div()
             .flex()
             .items_center()
             .justify_between()
+            .h(px(16.))
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .child(div().size(px(5.)).rounded_full().bg(solid(ACCENT_DEEP)))
-                    .child(
-                        div()
-                            .text_size(px(9.5))
-                            .text_color(solid(if view.note.is_some() {
-                                note_color
-                            } else {
-                                FAINT
-                            }))
-                            .child(
-                                view.note
-                                    .clone()
-                                    .unwrap_or_else(|| "Local only  ·  no network".to_string()),
-                            ),
-                    ),
+                    .text_size(px(9.))
+                    .text_color(solid(note_color))
+                    .child(label),
             )
             .child(
                 div()
                     .id("reload-messages")
                     .flex()
                     .items_center()
-                    .gap(px(5.))
-                    .rounded(px(7.))
-                    .px(px(6.))
-                    .py(px(3.))
-                    .text_size(px(9.5))
+                    .gap(px(4.))
+                    .text_size(px(9.))
                     .text_color(solid(FAINT))
                     .cursor_pointer()
-                    .hover(|style| style.bg(tint(0xffffff, 0.05)).text_color(solid(MUTED)))
+                    .hover(|style| style.text_color(solid(TEXT)))
                     .on_click(
                         cx.listener(|this, _: &ClickEvent, _window, cx| this.reload_messages(cx)),
                     )
                     .child(
                         svg()
                             .path("icons/refresh-cw.svg")
-                            .size(px(11.))
+                            .size(px(10.))
                             .text_color(solid(FAINT)),
                     )
-                    .child("Reload messages"),
+                    .child("reload"),
             )
     }
 }
@@ -935,18 +664,13 @@ impl Render for Dashboard {
         let view = self.snapshot(cx);
 
         div()
-            .relative()
             .flex()
             .flex_col()
             .size_full()
-            .px(px(22.))
-            .pt(px(18.))
+            .px(px(20.))
+            .pt(px(20.))
             .pb(px(16.))
-            .bg(linear_gradient(
-                175.,
-                linear_color_stop(solid(BG_TOP), 0.),
-                linear_color_stop(solid(BG_BOTTOM), 1.),
-            ))
+            .bg(solid(BG))
             .text_color(solid(TEXT))
             .font_family("Inter")
             .track_focus(&self.focus)
@@ -957,25 +681,17 @@ impl Render for Dashboard {
                     window.focus(&this.focus);
                 }),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(14.))
-                    .flex_1()
-                    .child(self.render_header(&view))
-                    .child(self.render_hero(&view, cx))
-                    .child(self.render_categories(&view, cx))
-                    .child(self.render_rhythm(&view, cx))
-                    .child(div().flex_1())
-                    .child(
-                        div()
-                            .text_size(px(9.))
-                            .text_color(solid(FAINT))
-                            .child("space pause  ·  r remind now"),
-                    )
-                    .child(self.render_footer(&view, cx)),
-            )
+            .child(self.render_header(&view))
+            .child(div().h(px(12.)))
+            .child(self.render_countdown(&view))
+            .child(self.render_progress(&view))
+            .child(self.render_caption(&view))
+            .child(self.render_actions(&view, cx))
+            .child(div().h(px(1.)).w_full().mt(px(16.)).bg(solid(BORDER)))
+            .child(self.render_categories(&view, cx))
+            .child(self.render_snooze(&view, cx))
+            .child(div().flex_1())
+            .child(self.render_footer(&view, cx))
     }
 }
 
@@ -991,65 +707,64 @@ fn countdown_text(remaining: Duration) -> String {
     }
 }
 
-fn category_chip(category: Category, available: bool) -> impl IntoElement {
-    let color = if available { category.color() } else { FAINT };
+fn minimal_button(
+    id: &'static str,
+    label: &'static str,
+    icon_path: &'static str,
+    primary: bool,
+    enabled: bool,
+    handler: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    let text_color = if !enabled {
+        FAINT
+    } else if primary {
+        0x000000
+    } else {
+        MUTED
+    };
+    let icon_color = text_color;
+    let fill = if !enabled {
+        0x171717
+    } else if primary {
+        TEXT
+    } else {
+        BG
+    };
+    let border = if !enabled { 0x171717 } else { BORDER };
+    let hover_fill = if primary { 0xffffff } else { 0x111111 };
+
     div()
+        .id(id)
         .flex()
         .items_center()
-        .gap(px(5.))
-        .px(px(8.))
-        .h(px(22.))
-        .rounded_full()
-        .bg(tint(color, 0.09))
+        .justify_center()
+        .gap(px(6.))
+        .w(px(if primary { 96. } else { 70. }))
+        .h(px(32.))
+        .rounded(px(4.))
+        .bg(solid(fill))
         .border_1()
-        .border_color(tint(color, 0.14))
+        .border_color(solid(border))
+        .text_size(px(10.5))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(solid(text_color))
+        .when(enabled, |this| {
+            this.cursor_pointer()
+                .hover(|style| style.bg(solid(hover_fill)))
+                .on_click(handler)
+        })
         .child(
             svg()
-                .path(if available {
-                    category.icon()
-                } else {
-                    "icons/clock.svg"
-                })
+                .path(icon_path)
                 .size(px(11.))
-                .text_color(solid(color)),
+                .text_color(solid(icon_color)),
         )
-        .child(
-            div()
-                .text_size(px(10.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(solid(color))
-                .child(if available {
-                    category.name()
-                } else {
-                    "No reminders"
-                }),
-        )
+        .child(label)
 }
 
-fn toggle_switch(enabled: bool, color: u32) -> impl IntoElement {
-    div()
-        .flex()
-        .items_center()
-        .w(px(32.))
-        .h(px(18.))
-        .p(px(2.))
-        .rounded_full()
-        .bg(if enabled {
-            tint(color, 0.85)
-        } else {
-            tint(0xffffff, 0.08)
-        })
-        .when(enabled, |this| this.justify_end())
-        .child(div().size(px(14.)).rounded_full().bg(if enabled {
-            solid(0x10231d)
-        } else {
-            tint(0xffffff, 0.55)
-        }))
-}
-
-fn step_button(
+fn mini_step(
     id: SharedString,
-    kind: &'static str,
+    label: &'static str,
     handler: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
 ) -> impl IntoElement {
     div()
@@ -1057,19 +772,69 @@ fn step_button(
         .flex()
         .items_center()
         .justify_center()
-        .size(px(20.))
-        .rounded(px(5.))
+        .size(px(18.))
+        .rounded(px(3.))
         .cursor_pointer()
-        .hover(|style| style.bg(tint(0xffffff, 0.08)))
+        .hover(|style| style.bg(tint(0xffffff, 0.07)))
         .on_click(handler)
         .child(
             div()
-                .text_size(px(13.))
-                .line_height(px(13.))
+                .text_size(px(11.))
+                .line_height(px(11.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(solid(MUTED))
-                .child(if kind == "plus" { "+" } else { "-" }),
+                .child(label),
         )
+}
+
+fn minimal_toggle(enabled: bool) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .w(px(30.))
+        .h(px(16.))
+        .p(px(2.))
+        .rounded_full()
+        .bg(solid(if enabled { ACCENT } else { BG }))
+        .border_1()
+        .border_color(solid(if enabled { ACCENT } else { BORDER }))
+        .when(enabled, |this| this.justify_end())
+        .child(
+            div()
+                .size(px(10.))
+                .rounded_full()
+                .bg(solid(if enabled { 0x000000 } else { MUTED })),
+        )
+}
+
+fn snooze_chip(
+    id: SharedString,
+    label: String,
+    selected: bool,
+    handler: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(28.))
+        .h(px(22.))
+        .rounded(px(4.))
+        .bg(solid(BG))
+        .border_1()
+        .border_color(solid(if selected { ACCENT } else { BORDER }))
+        .text_size(px(9.))
+        .font_weight(if selected {
+            FontWeight::MEDIUM
+        } else {
+            FontWeight::NORMAL
+        })
+        .text_color(solid(if selected { ACCENT } else { MUTED }))
+        .cursor_pointer()
+        .hover(|style| style.border_color(solid(0x333333)).text_color(solid(TEXT)))
+        .on_click(handler)
+        .child(label)
 }
 
 #[cfg(test)]

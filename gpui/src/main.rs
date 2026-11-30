@@ -31,12 +31,8 @@ fn main() {
     }
 
     Application::new().with_assets(Assets).run(|cx: &mut App| {
-        let fonts: Vec<Cow<'static, [u8]>> = vec![
-            Cow::Borrowed(include_bytes!("../assets/fonts/Inter.ttf")),
-            Cow::Borrowed(include_bytes!(
-                "../assets/fonts/InstrumentSerif-Regular.ttf"
-            )),
-        ];
+        let fonts: Vec<Cow<'static, [u8]>> =
+            vec![Cow::Borrowed(include_bytes!("../assets/fonts/Inter.ttf"))];
         if let Err(error) = cx.text_system().add_fonts(fonts) {
             eprintln!("could not load the bundled fonts: {error}");
         }

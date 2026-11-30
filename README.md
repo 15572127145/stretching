@@ -20,8 +20,8 @@ schema and snooze rules, but replaces WinForms with Rust.
 ## the two frontends
 
 - **`gpui/`** uses [GPUI](https://gpui.rs), Zed's GPU-accelerated UI framework.
-  It is the closest visual match to a native desktop widget, with the original
-  gpui port's layout and typography.
+  It shares the compact black layout but has no tray icon; GPUI has no tray API.
+  Use the egui frontend if you want close-to-tray.
 - **`egui/`** uses [egui](https://github.com/emilk/egui) on wgpu. This is the
   compact, minimal black variant: egui primitives, small hand-drawn icons, Inter
   typography, thin separators, no cards or gradients. There are no image assets
@@ -43,9 +43,9 @@ Both versions have:
 - no idle animations, no polling thread, and no repaint requests while paused
   or while a reminder is open
 
-The egui frontend is the compact black version; the gpui frontend keeps the
-earlier card layout. They read and write the **same** `settings.json` and
-`messages.json`, so you can switch between them without losing your setup.
+Both frontends share the compact black layout and read/write the **same**
+`settings.json` and `messages.json`, so you can switch between them without
+losing your setup. Only the egui frontend has the tray icon.
 
 ## run
 
@@ -67,8 +67,8 @@ driver for wgpu. See each frontend's README for the exact package list.
 
 On Windows, the egui frontend uses wgpu's DX12 backend and the GPUI frontend uses
 GPUI's MSVC backend. Both are standard `cargo build --release` targets in their
-directories. The release workflow builds the egui frontend on `windows-latest`
-and attaches the `.exe` to the GitHub release.
+directories. The release workflow builds both frontends on `windows-latest` and
+attaches both `.exe` files to the GitHub release.
 
 ## downloads
 
@@ -78,6 +78,7 @@ on Linux, builds the egui frontend on Windows, and creates a GitHub release with
 - `stretching-gpui-linux-x86_64`
 - `stretching-egui-linux-x86_64`
 - `stretching-egui-windows-x86_64.exe`
+- `stretching-gpui-windows-x86_64.exe`
 
 `workflow_dispatch` can be run manually to produce the build artifacts without
 creating a release.
