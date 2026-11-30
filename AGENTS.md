@@ -3,8 +3,8 @@
 Two independent Cargo projects:
 
 - `gpui/` — the GPUI frontend. Linux/Windows desktop, no tray.
-- `egui/` — the egui + wgpu frontend. Has the tray icon and close-to-tray on
-  Windows/macOS. This is the Windows build target.
+- `egui/` — the minimal black egui + wgpu frontend. Has the tray icon and
+  close-to-tray on Windows/macOS. This is the Windows build target.
 
 Build and test from inside each directory:
 

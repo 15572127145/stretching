@@ -4,8 +4,8 @@ The second implementation of **stretching**, built with
 [egui](https://github.com/emilk/egui) and wgpu instead of GPUI.
 
 Same reminder language, same settings and message files, same keyboard shortcuts.
-The UI is drawn from scratch with egui primitives: hand-drawn icons, Inter and
-Instrument Serif typography, and a fixed 440 × 720 card layout.
+The UI is a compact, minimal black layout: egui primitives, hand-drawn icons,
+Inter typography, and a fixed 400 × 440 window.
 
 ![dashboard](docs/dashboard.png)
 
@@ -16,12 +16,12 @@ Instrument Serif typography, and a fixed 440 × 720 card layout.
 - Four reminder categories: **Posture**, **Stretch**, **Movement**, **Water**
 - Live countdown, pause/resume, and a "remind now" action
 - A separate interval for each category, 1 to 240 minutes, changed in
-  5-minute steps right on its card
+  5-minute steps right on its row
 - Snooze for 5, 10, 15 or 20 minutes
 - Random messages that avoid repeating the previous one
 - Custom messages in `messages.json`, reloadable without a restart
 - Wall-clock deadlines: a reminder missed during sleep fires on wake
-- One always-on-top 420 × 232 reminder window, created on demand and destroyed
+- One always-on-top 360 × 190 reminder window, created on demand and destroyed
   on dismiss
 - A tray icon on Windows and macOS: close the dashboard to hide it, then use
   **Show Stretching**, **Pause / resume reminders**, **Remind me now** or
@@ -72,10 +72,8 @@ A debug build also works:
 cargo run
 ```
 
-The bundled [Inter](https://rsms.me/inter/) and
-[Instrument Serif](https://github.com/Instrument/instrument-serif) fonts are
-under the SIL Open Font License. The icons are drawn in code, so there are no
-image assets to load.
+The bundled [Inter](https://rsms.me/inter/) font is under the SIL Open Font
+License. The icons are drawn in code, so there are no image assets to load.
 
 ## using it
 
@@ -85,10 +83,10 @@ image assets to load.
 | show a reminder now | click **Now**, or press `r` |
 | dismiss a reminder | **Done**, `esc`, `enter` or `space` |
 | snooze a reminder | **Snooze**, or press `s` |
-| change a category interval | `-` / `+` on that category's card |
+| change a category interval | `-` / `+` on that category's row |
 | hide the dashboard | close the window (Windows/macOS) |
 | quit | **Quit** in the tray menu (Windows/macOS) |
-| edit messages | edit `messages.json`, then **Reload messages** |
+| edit messages | edit `messages.json`, then **reload** |
 
 Closing the dashboard quits the app.
 

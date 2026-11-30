@@ -22,10 +22,10 @@ schema and snooze rules, but replaces WinForms with Rust.
 - **`gpui/`** uses [GPUI](https://gpui.rs), Zed's GPU-accelerated UI framework.
   It is the closest visual match to a native desktop widget, with the original
   gpui port's layout and typography.
-- **`egui/`** uses [egui](https://github.com/emilk/egui) on wgpu. The UI is drawn
-  from scratch with egui primitives, hand-drawn icons, and the same Inter and
-  Instrument Serif fonts. There are no image assets to load. This is the
-  frontend with the tray icon: closing the dashboard on Windows/macOS hides it,
+- **`egui/`** uses [egui](https://github.com/emilk/egui) on wgpu. This is the
+  compact, minimal black variant: egui primitives, small hand-drawn icons, Inter
+  typography, thin separators, no cards or gradients. There are no image assets
+  to load. This is the frontend with the tray icon: closing the dashboard on Windows/macOS hides it,
   and the tray menu offers **Show Stretching**, **Pause / resume reminders**,
   **Remind me now** and **Quit**. Linux gets a StatusNotifierItem tray where the
   desktop supports one; closing there still quits.
@@ -34,7 +34,7 @@ Both versions have:
 
 - Posture, Stretch, Movement and Water reminders
 - a live countdown, pause/resume, and "remind now"
-- a separate interval for each category, edited with `-` / `+` on its card
+- a separate interval for each category, edited with `-` / `+` on its row
 - snooze controls, category toggles, and category-colored cards
 - custom messages in `messages.json`, reloadable without a restart
 - a small always-on-top reminder window, created on demand
@@ -43,7 +43,8 @@ Both versions have:
 - no idle animations, no polling thread, and no repaint requests while paused
   or while a reminder is open
 
-The two frontends read and write the **same** `settings.json` and
+The egui frontend is the compact black version; the gpui frontend keeps the
+earlier card layout. They read and write the **same** `settings.json` and
 `messages.json`, so you can switch between them without losing your setup.
 
 ## run
